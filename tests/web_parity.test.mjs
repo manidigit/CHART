@@ -5851,3 +5851,21 @@ test('LEDGER-CLICK-TO-CHART-REPLAY-01: clicking a recorded 15-bar forecast ledge
   defaultForecastLedger.clear();
 });
 
+test('TOAST-LIGHT-THEME-CONTRAST-01: defines --surface-card in both dark and light themes so .ci-floating-toast and .rail-flyout-menu remain readable in light mode', async () => {
+  const css = await readFile(new URL('../host_subdomain/assets/css/theme.css', import.meta.url), 'utf8');
+  assert.match(
+    css,
+    /html\[data-theme='dark'\][\s\S]*?--surface-card:\s*#1e222d;/i,
+    'Dark theme must explicitly define --surface-card'
+  );
+  assert.match(
+    css,
+    /html\[data-theme='light'\][\s\S]*?--surface-card:\s*#ffffff;/i,
+    'Light theme must explicitly define --surface-card so toast and flyout backgrounds never fall back to dark #1e222d with dark light-mode text'
+  );
+  assert.match(
+    css,
+    /\.ci-floating-toast\s*\{[\s\S]*?background:\s*var\(--surface-card,[\s\S]*?color:\s*var\(--text-strong,/i,
+    '.ci-floating-toast must bind background to --surface-card and color to --text-strong'
+  );
+});

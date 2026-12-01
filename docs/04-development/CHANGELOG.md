@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.47.41] - 2026-11-27
+## [1.47.41] - 2026-12-01
+
+### Fixed (`TOAST-LIGHT-THEME-CONTRAST-01`: Light-Theme Black Floating Toast & Undefined `--surface-card` Variable)
+- **Theme Token & Contrast Fix (`host_subdomain/assets/css/theme.css`):**
+  - Defined `--surface-card: #1e222d` in the dark theme token block and `--surface-card: #ffffff` in the light theme token block (`html[data-theme='light'], body.theme-light`), preventing `.ci-floating-toast` (e.g. screenshot copy/download notifications), `.rail-flyout-menu`, and `.tv-wl-row.tv-wl-dragging` from falling back to a dark `#1e222d` background in Light Mode while rendering dark light-theme text (`#131722`) on top of it.
+  - Updated `.ci-floating-toast` and `.rail-flyout-menu` to bind text color to `var(--text-strong, #ffffff)` and shadow to `var(--shadow, 0 8px 24px rgba(0, 0, 0, 0.35))` for high contrast in both light and dark themes.
+- **Verification:**
+  - Added `TOAST-LIGHT-THEME-CONTRAST-01` in `tests/web_parity.test.mjs`; verified **71/71** passing tests.
 
 ### Added (`LEDGER-CLICK-TO-CHART-REPLAY-01`: Interactive Ledger-Click-to-Chart Historical Replay & Realized Candle Comparison)
 - **Ledger Snapshot Click-to-Chart Replay (`host_subdomain/assets/js/core/store.js`, `components/chartRenderer.js`, `views/forecastView.js`, `app.js`):**

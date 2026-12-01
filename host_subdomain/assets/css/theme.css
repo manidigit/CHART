@@ -4,6 +4,7 @@ body.theme-dark {
   --bg: #131722;
   --bg-deep: #0b0e14;
   --surface: #1e222d;
+  --surface-card: #1e222d;
   --surface-elevated: #2a2e39;
   --surface-hover: #2f3441;
   --text: #d1d4dc;
@@ -31,6 +32,7 @@ body.theme-light {
   --bg: #ffffff;
   --bg-deep: #f0f3fa;
   --surface: #f8fafc;
+  --surface-card: #ffffff;
   --surface-elevated: #f0f3fa;
   --surface-hover: #e2e8f0;
   --text: #131722;
@@ -997,10 +999,10 @@ html[data-theme='dark'] .tv-dropdown-item.active {
   left: 38px;
   top: 50%;
   transform: translateY(-50%);
-  background: var(--surface-card, #1e222d);
+  background: var(--surface-card, var(--surface, #1e222d));
   border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow, 0 8px 24px rgba(0, 0, 0, 0.35));
   padding: 8px 10px;
   z-index: 1000;
   display: flex;
@@ -2509,14 +2511,14 @@ body.theme-light .tv-ind-badge-tag-sm {
   top: 52px;
   left: 50%;
   transform: translateX(-50%) translateY(-16px);
-  background: var(--surface-card, #1e222d);
-  color: var(--text, #ffffff);
+  background: var(--surface-card, var(--surface, #1e222d));
+  color: var(--text-strong, #ffffff);
   border: 1px solid var(--primary, #2962ff);
   border-radius: 8px;
   padding: 8px 18px;
   font-size: 12px;
   font-weight: 600;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow, 0 8px 24px rgba(0, 0, 0, 0.35));
   z-index: 10000;
   opacity: 0;
   pointer-events: none;
