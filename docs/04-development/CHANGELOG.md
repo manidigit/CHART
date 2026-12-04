@@ -7,7 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.47.41] - 2026-12-01
+## [1.47.41] - 2026-12-03
+
+### Added (`MSB-OB-TOOLKIT`: Market Structure Break & OB Probability Toolkit [LuxAlgo] — Web & Android Parity)
+- **Cross-Platform Algorithm Parity (`host_subdomain/assets/js/algorithms/technicalIndicators.js`, `app/src/main/java/es/manico/chartintelligence/algorithms/Phase2IndicatorsAlgorithm.kt`):**
+  - Added `computeMsbObToolkit(...)` with identical mathematical behavior on Web and Android:
+    1. **Momentum Z-Score Gated MSB Detection:** Non-lookahead swing high/low pivots (`pivotLookback = 7`) paired with a 50-bar rolling Momentum Z-Score filter (`zScoreThreshold`, selectable `0.5 / 1.0 / 1.5`) so only strong-momentum Market Structure Breaks are plotted (`MSB+` / `MSB-` with Z-Score badge).
+    2. **Automatic Scored Order Blocks & High-Probability OB (`HP-OB ≥ 80%`):** Extracts each MSB's origin opposing candle with 50% midpoint, computes a 0–99% Probability Score from Momentum Z-Score, volume surge (with ATR body fallback when volume is absent), and displacement conviction, and tracks live retests, midpoint respect, and mitigation.
+    3. **Reliability & Active HP-OB Mini-Dashboard Metrics:** Computes overall OB reliability %, HP-OB reliability %, active HP-OB count (Bull/Bear breakdown), active OB/MSB counts, average score, and live Momentum Z-Score.
+    4. **Intraday Trading Session Ranges:** Detects UTC session high/low range boxes for **Sydney**, **Tokyo**, **London**, and **New York** on intraday timeframes (automatically skipped on `D1`/`W1`).
+- **Web Controls, Rendering, Custom Colors & Cloud Sync (`store.js`, `apiService.js`, `app.js`, `headerView.js`, `toolRailView.js`, `objectTreeView.js`, `chartRenderer.js`):**
+  - Added independent `showMsbOb`, `msbZScoreThreshold`, `msbShowSessions`, `msbShowDashboard` preferences/tab flags (keeping existing `showSmcStructure` and `showKillzones` untouched) plus customizable sub-colors (`msbObBull`, `msbObBear`, `msbHpOb`) synced bidirectionally via `workspace_sync.php`.
+  - Rendered session range boxes, scored OB boxes, distinct gold-accented HP-OB (`≥80%`) gradient zones with `★ HP-OB XX%` badges, collision-avoided MSB lines/labels, and the top-right `MSB & OB Toolkit` Reliability Mini-Dashboard HUD on the main canvas.
+- **Android Kotlin/Compose Controls, Rendering & Cloud Sync (`ChartTabState.kt`, `ChartPreferences.kt`, `WorkspaceRepository.kt`, `MainViewModel.kt`, `MainActivity.kt`, `ChartViewScreen.kt`, `TechnicalAnalysisCore.kt`, `Phase2IndicatorRenderer.kt`, `CandlestickCanvas.kt`):**
+  - Wired full state persistence, cloud workspace round-trip sync, Indicators bottom-sheet controls (toggle, Z-Score threshold chips `0.5/1.0/1.5`, `Sessions` & `HUD` toggles, customizable sub-colors), Object Tree layer entry, `drawMsbObToolkitOverlay(...)` canvas renderer, and the Material 3 top-right `msb_ob_mini_dashboard` HUD card.
+- **Verification:**
+  - Added `MSB-OB-TOOLKIT` in `tests/web_parity.test.mjs` (**72/72 passing**) and `msbObToolkit_zScoreMsbs_hpObScoring_sessions_andCloudSyncRoundTrip` in `Phase2AlgorithmsTest.kt` (**36/36 Android unit tests passing**) plus full Android APK build (`compile_applet`).
+
+### Added (`CATALOG-94`: Expand Canonical Equity Catalog with 15 Non-Duplicate US Stocks, 79 → 94 Symbols)
+- **Deduplicated 15 New US Equities (Ranks 80–94; `inWatchlist: false`):**
+  - Deduplicated two user-provided US stock lists against the existing 79-symbol catalog (skipping 9 existing entries: `IBM`, `MSFT`, `NVDA`, `AVGO`, `AMD`, `MU`, `PLTR`, `ORCL`, `ANET`) and added the 15 new US equities across official exchanges:
+    - **NASDAQ (10):** `LAES` (SEALSQ Corp), `ARQQ` (Arqit Quantum Inc.), `BTQ` (BTQ Technologies Corp.), `ZS` (Zscaler, Inc.), `PANW` (Palo Alto Networks, Inc.), `STX` (Seagate Technology Holdings), `WDC` (Western Digital Corporation), `ABNB` (Airbnb, Inc.), `DASH` (DoorDash, Inc.), `UAL` (United Airlines Holdings).
+    - **NYSE (5):** `NET` (Cloudflare, Inc.), `HUM` (Humana Inc.), `VEEV` (Veeva Systems Inc.), `COHR` (Coherent Corp.), `CIEN` (Ciena Corporation).
+- **PHP Backend & MariaDB Migration (`host_subdomain/api/v1/`, `migrations/006_expand_us_equities_catalog.sql`):**
+  - Updated `ProviderCatalog.php` (ranks 80–94, `resolvePriceBasis`, `resolveChartId`, and `tvdatafeed`/`twelve_data`/`yahoo_finance`/`stooq` symbol maps), `TvDatafeedAdapter.php` (`NASDAQ`/`NYSE` exchange routing), `StooqAdapter.php` (`.us` mapping), and `UtcTimeAnchor.php` (`US_EQUITIES_SYMBOLS`).
+  - Added idempotent SQL migration `host_subdomain/migrations/006_expand_us_equities_catalog.sql` inserting all 15 `chart_<sym>_stock` rows into `chart_series`.
+- **Web Frontend (`host_subdomain/assets/js/`, `i18n/`):**
+  - Updated `store.js` (`PROVIDER_METHODS_CATALOG` & `DEFAULT_SYMBOLS` with `inWatchlist = false`), `apiService.js` (`resolveTradingViewWsSpec`), `priceFormatter.js` (`getSessionCalendar`), `calendarRegistry.js` (`US_EQUITY_SYMBOLS`), `watchlistView.js` (standardized `SYMBOL_CATALOG_BADGES` with authentic brand colors, gradients, and custom SVG icons for all 15 symbols), and bilingual `i18n/en.json` + `i18n/fa.json`.
+- **Android Kotlin/Compose (`app/src/main/`):**
+  - Updated `ProviderId.kt` (`STOCK_SYMBOLS_SET` & all provider symbol specs), `TvDatafeedAdapter.kt`, `UtcTimeAnchorAlgorithm.kt` (`usEquitiesSymbols`, `legacyChartIdMap`, `resolveProviderTicker`), `WorkspaceRepository.kt` (expanded catalog entries), `WatchlistRowCard.kt` (monograms, gradients, and badge brand colors), and `res/values/strings.xml` + `res/values-fa/strings.xml`.
+- **Verification:**
+  - Upgraded `CATALOG-79`/`SYMBOL-STANDARDS-79` → `CATALOG-94`/`SYMBOL-STANDARDS-94` in `tests/web_parity.test.mjs` (verifying 94 unique symbols, exact `NASDAQ:`/`NYSE:` tickers, `US_EQUITIES` calendar, `inWatchlist: false`, and valid SVG badges) and `Phase1AlgorithmsTest.kt` (`94` symbols with deduplication check). Verified **71/71** Web parity tests, **35/35** Android unit tests (`gradle :app:testDebugUnitTest`), and full Android APK compilation (`compile_applet`).
 
 ### Fixed (`TOAST-LIGHT-THEME-CONTRAST-01`: Light-Theme Black Floating Toast & Undefined `--surface-card` Variable)
 - **Theme Token & Contrast Fix (`host_subdomain/assets/css/theme.css`):**

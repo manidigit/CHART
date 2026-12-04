@@ -886,7 +886,7 @@ test('UI-PARITY & TIMEFRAME-SYNC: default by_symbol mode, RTL Settings, disabled
     }
 });
 
-test('CATALOG-79: expanded 79-symbol catalog, TradingView-only active, and new 57 symbols excluded from default watchlist', () => {
+test('CATALOG-94: expanded 94-symbol catalog, TradingView-only active, no duplicates, and 72 expanded equities excluded from default watchlist', () => {
     assert.equal(isProviderEnabled('tvdatafeed'), true);
     assert.equal(isProviderEnabled('yahoo_finance'), false);
     assert.equal(isProviderEnabled('twelve_data'), false);
@@ -896,20 +896,51 @@ test('CATALOG-79: expanded 79-symbol catalog, TradingView-only active, and new 5
     assert.equal(enabledProviders.length, 1);
     assert.equal(enabledProviders[0].providerId, 'tvdatafeed');
 
+    const newUsEquities = {
+        LAES: 'NASDAQ:LAES',
+        ARQQ: 'NASDAQ:ARQQ',
+        BTQ: 'NASDAQ:BTQ',
+        NET: 'NYSE:NET',
+        ZS: 'NASDAQ:ZS',
+        PANW: 'NASDAQ:PANW',
+        STX: 'NASDAQ:STX',
+        WDC: 'NASDAQ:WDC',
+        ABNB: 'NASDAQ:ABNB',
+        DASH: 'NASDAQ:DASH',
+        HUM: 'NYSE:HUM',
+        VEEV: 'NYSE:VEEV',
+        COHR: 'NYSE:COHR',
+        CIEN: 'NYSE:CIEN',
+        UAL: 'NASDAQ:UAL',
+    };
+
     for (const provId of ['tvdatafeed', 'twelve_data', 'yahoo_finance']) {
         const method = PROVIDER_METHODS_CATALOG.find((m) => m.providerId === provId);
         assert.ok(method, `Missing provider ${provId}`);
-        assert.equal(method.symbols.length, 79, `${provId} must support 79 catalog symbols`);
+        assert.equal(method.symbols.length, 94, `${provId} must support 94 catalog symbols`);
+        const uniqueCodes = new Set(method.symbols.map((s) => s.symbolCode));
+        assert.equal(uniqueCodes.size, 94, `${provId} must not contain duplicate symbol codes`);
         assert.ok(method.symbols.some((s) => s.symbolCode === 'BRK.B'));
         assert.ok(method.symbols.some((s) => s.symbolCode === '2222.SR'));
         assert.ok(method.symbols.some((s) => s.symbolCode === 'AVGO'));
+        for (const [symCode, expectedTvTicker] of Object.entries(newUsEquities)) {
+            const symEntry = method.symbols.find((s) => s.symbolCode === symCode);
+            assert.ok(symEntry, `${provId} missing new US equity ${symCode}`);
+            if (provId === 'tvdatafeed') {
+                assert.equal(symEntry.providerTicker, expectedTvTicker, `tvdatafeed ticker mismatch for ${symCode}`);
+            }
+        }
     }
 
-    assert.equal(state.symbols.length, 79);
+    assert.equal(state.symbols.length, 94);
+    assert.equal(new Set(state.symbols.map((s) => s.symbolCode)).size, 94, 'state.symbols must not contain duplicates');
     const inWatchlistCount = state.symbols.filter((s) => s.inWatchlist).length;
     assert.equal(inWatchlistCount, 22, 'Default watchlist must stay uncluttered with 22 symbols');
 
-    for (const symCode of ['AVGO', 'PLTR', 'BRK.B', 'TSM', 'ASML', 'SKHY', '2222.SR']) {
+    for (const symCode of [
+        'AVGO', 'PLTR', 'BRK.B', 'TSM', 'ASML', 'SKHY', '2222.SR',
+        ...Object.keys(newUsEquities),
+    ]) {
         const entry = state.symbols.find((s) => s.symbolCode === symCode);
         assert.ok(entry, `Missing catalog entry for ${symCode}`);
         assert.equal(entry.inWatchlist, false, `${symCode} must default to inWatchlist=false`);
@@ -919,6 +950,8 @@ test('CATALOG-79: expanded 79-symbol catalog, TradingView-only active, and new 5
 
     assert.equal(normalizeCanonicalChartKey('chart_brkb_stock'), 'BRK.B_M15');
     assert.equal(normalizeCanonicalChartKey('chart_2222sr_stock'), '2222.SR_M15');
+    assert.equal(normalizeCanonicalChartKey('chart_panw_stock'), 'PANW_M15');
+    assert.equal(normalizeCanonicalChartKey('chart_net_stock'), 'NET_M15');
 });
 
 test('CHRONOS2-INTEGRATION: pinned amazon/chronos-2 revision, 21-quantile Close-only contract, Q50/Q25-Q75 toggles, and strict series-switch invalidation', async () => {
@@ -1189,8 +1222,8 @@ test('CHRONOS2-INTEGRATION: pinned amazon/chronos-2 revision, 21-quantile Close-
     );
 });
 
-test('SYMBOL-STANDARDS-79: 100% of the 79 catalog symbols have standardized badges with non-empty SVG icons, authentic brand colors, and gradients', () => {
-    assert.equal(state.symbols.length, 79, 'Catalog must contain exactly 79 symbols');
+test('SYMBOL-STANDARDS-94: 100% of the 94 catalog symbols have standardized badges with non-empty SVG icons, authentic brand colors, and gradients', () => {
+    assert.equal(state.symbols.length, 94, 'Catalog must contain exactly 94 symbols');
     for (const sym of state.symbols) {
         const badge = getAssetBadge(sym.symbolCode);
         assert.ok(badge, `Symbol ${sym.symbolCode} must have an asset badge`);
@@ -5869,3 +5902,203 @@ test('TOAST-LIGHT-THEME-CONTRAST-01: defines --surface-card in both dark and lig
     '.ci-floating-toast must bind background to --surface-card and color to --text-strong'
   );
 });
+
+test('MSB-OB-TOOLKIT: Momentum Z-Score gated MSBs, scored OB/HP-OB (>=80%), Reliability HUD, 4 UTC sessions (M15 vs D1), and Web UI/store integration', async () => {
+  const { renderIndicatorsModal } = await import('../host_subdomain/assets/js/views/headerView.js');
+  const { buildActiveIndicatorLayers } = await import('../host_subdomain/assets/js/views/objectTreeView.js');
+
+  // Build 110 M15 candles spanning > 27 hours across SYDNEY, TOKYO, LONDON, and NEW_YORK UTC windows
+  const m15Ms = 15 * 60_000;
+  const startUtc = Date.parse('2026-11-04T00:00:00Z');
+  const bars = [];
+  for (let i = 0; i < 110; i++) {
+    const ts = startUtc + i * m15Ms;
+    let o = 100.0;
+    let h = 100.6;
+    let l = 99.4;
+    let c = 100.1;
+    let v = 100;
+
+    if (i < 18) {
+      // Gentle oscillation building baseline volatility
+      const base = 100.0 + Math.sin(i * 0.45) * 0.8;
+      o = base;
+      c = base + (i % 2 === 0 ? 0.25 : -0.2);
+      h = Math.max(o, c) + 0.35;
+      l = Math.min(o, c) - 0.35;
+    } else if (i === 18) {
+      // Clear Swing High pivot at index 18 (price 103.2)
+      o = 101.6;
+      c = 102.4;
+      h = 103.2;
+      l = 101.4;
+      v = 120;
+    } else if (i <= 28) {
+      // Pullback below Swing High to confirm pivot by index 25 (18 + 7)
+      const stepDown = (i - 18) * 0.15;
+      o = 102.1 - stepDown;
+      c = o - 0.12;
+      h = o + 0.22;
+      l = c - 0.22;
+    } else if (i === 29) {
+      // Bearish origin candle right before impulsive Bullish MSB
+      o = 101.4;
+      c = 100.6;
+      h = 101.6;
+      l = 100.4;
+      v = 130;
+    } else if (i === 30) {
+      // Massive impulsive Bullish MSB breaking 103.2 with high Z-Score, 4x volume & strong close conviction
+      o = 100.7;
+      l = 100.6;
+      h = 106.2;
+      c = 106.0;
+      v = 480;
+    } else if (i === 34) {
+      // Pullback retest into Bullish OB [100.4..101.6] closing above midpoint 101.0 -> respected!
+      o = 102.5;
+      h = 102.6;
+      l = 101.1;
+      c = 102.1;
+      v = 140;
+    } else if (i === 52) {
+      // Clear Swing Low pivot at index 52 (price 101.2)
+      o = 102.2;
+      c = 101.6;
+      h = 102.4;
+      l = 101.2;
+      v = 120;
+    } else if (i > 30 && i < 65) {
+      const drift = 104.5 - Math.abs(i - 52) * 0.12;
+      o = Math.max(102.0, drift);
+      c = o + (i % 2 === 0 ? 0.2 : -0.18);
+      h = Math.max(o, c) + 0.3;
+      l = Math.max(101.8, Math.min(o, c) - 0.25);
+    } else if (i === 65) {
+      // Bullish origin candle right before impulsive Bearish MSB
+      o = 101.5;
+      c = 102.2;
+      h = 102.4;
+      l = 101.4;
+      v = 110;
+    } else if (i === 66) {
+      // Strong impulsive Bearish MSB breaking Swing Low 101.2
+      o = 102.1;
+      h = 102.2;
+      l = 95.8;
+      c = 96.0;
+      v = 520;
+    } else {
+      const tailBase = 96.4 + Math.sin(i * 0.35) * 0.6;
+      o = tailBase;
+      c = tailBase + (i % 2 === 0 ? 0.18 : -0.15);
+      h = Math.max(o, c) + 0.3;
+      l = Math.min(o, c) - 0.3;
+    }
+
+    bars.push({
+      open_time_utc_ms: ts,
+      open: o,
+      high: h,
+      low: l,
+      close: c,
+      volume: v,
+      is_closed: true,
+    });
+  }
+
+  const res = TechnicalIndicators.computeMsbObToolkit(bars, {
+    pivotLookback: 7,
+    zScoreWindow: 50,
+    zScoreThreshold: 0.5,
+    hpThreshold: 80,
+    timeframe: 'M15',
+  });
+
+  // 1. Z-Score gated MSBs detected (Bullish at idx 30, Bearish at idx 66)
+  assert.ok(res.msbs.length >= 2, 'Must detect both bullish and bearish momentum-gated MSBs');
+  const bullMsb = res.msbs.find((m) => m.direction === 1 && m.breakIndex === 30);
+  const bearMsb = res.msbs.find((m) => m.direction === -1 && m.breakIndex === 66);
+  assert.ok(bullMsb, 'Must detect Bullish MSB at bar 30');
+  assert.ok(bullMsb.zScore >= 1.5, 'Bullish MSB must carry strong positive Momentum Z-Score');
+  assert.ok(bearMsb, 'Must detect Bearish MSB at bar 66');
+  assert.ok(bearMsb.zScore <= -1.5, 'Bearish MSB must carry strong negative Momentum Z-Score');
+
+  // 2. Strict Z-Score threshold filters out breaks when set very high
+  const resStrict = TechnicalIndicators.computeMsbObToolkit(bars, {
+    pivotLookback: 7,
+    zScoreWindow: 50,
+    zScoreThreshold: 3.0,
+    hpThreshold: 80,
+    timeframe: 'M15',
+  });
+  assert.ok(
+    resStrict.msbs.length <= res.msbs.length,
+    'Higher Momentum Z-Score threshold must filter out weaker structure breaks'
+  );
+
+  // 3. Automatic Order Block extraction, 50% midpoint, HP-OB (>=80%) scoring & retest tracking
+  assert.equal(res.orderBlocks.length, res.msbs.length);
+  const bullOb = res.orderBlocks.find((o) => o.direction === 1 && o.breakIndex === 30);
+  assert.ok(bullOb, 'Must extract Bullish OB from origin candle 29');
+  assert.equal(bullOb.startIndex, 29);
+  assert.equal(bullOb.mid, (bullOb.top + bullOb.bottom) / 2);
+  assert.ok(bullOb.score >= 80, `Expected high-momentum Bullish OB to qualify as HP-OB (>=80), got ${bullOb.score}`);
+  assert.equal(bullOb.isHighProb, true);
+  assert.equal(bullOb.tested, true, 'Retest at bar 34 must mark Bullish OB tested');
+  assert.equal(bullOb.respected, true, 'Close above midpoint on retest must mark Bullish OB respected');
+
+  // 4. Reliability & HP-OB Dashboard summary
+  assert.equal(res.dashboard.msbCount, res.msbs.length);
+  assert.equal(res.dashboard.totalObs, res.orderBlocks.length);
+  assert.ok(res.dashboard.totalHpObs >= 1, 'Dashboard must count HP-OBs');
+  assert.ok(res.dashboard.reliabilityPct >= 0 && res.dashboard.reliabilityPct <= 100);
+  assert.equal(res.dashboard.zScoreThreshold, 0.5);
+
+  // 5. All 4 intraday UTC sessions detected on M15, skipped on D1
+  const sessionKeys = new Set(res.sessions.map((s) => s.session));
+  for (const expectedKey of ['SYDNEY', 'TOKYO', 'LONDON', 'NEW_YORK']) {
+    assert.ok(sessionKeys.has(expectedKey), `Intraday M15 must include ${expectedKey} session range`);
+  }
+  const resD1 = TechnicalIndicators.computeMsbObToolkit(bars, { timeframe: 'D1' });
+  assert.equal(resD1.sessions.length, 0, 'D1 timeframe must skip intraday session range boxes');
+
+  // 6. Store defaults, custom colors, Indicators modal & Object Tree layer
+  assert.equal(DEFAULT_INDICATOR_COLORS.msbObBull, '#10B981');
+  assert.equal(DEFAULT_INDICATOR_COLORS.msbObBear, '#F43F5E');
+  assert.equal(DEFAULT_INDICATOR_COLORS.msbHpOb, '#F59E0B');
+
+  const prevModal = state.activeModal;
+  const prevCat = state.activeIndicatorCategory;
+  try {
+    state.activeModal = 'indicators';
+    state.activeIndicatorCategory = 'all';
+    const mockI18n = { getCurrentLanguage: () => 'en', t: (k) => k };
+    const tab = {
+      tabId: 'tab_msb_test',
+      symbolCode: 'XAUUSD',
+      timeframe: 'M15',
+      showMsbOb: true,
+      msbZScoreThreshold: 1.0,
+      msbShowSessions: true,
+      msbShowDashboard: true,
+      candles: bars,
+      drawings: [],
+    };
+    const indHtml = renderIndicatorsModal(tab, mockI18n);
+    assert.ok(indHtml.includes('data-action="toggle-msb-ob"'), 'Indicators modal must expose toggle-msb-ob');
+    assert.ok(indHtml.includes('data-action="set-msb-zscore"'), 'Indicators modal must expose Z-Score threshold chips');
+    assert.ok(indHtml.includes('data-action="toggle-msb-sessions"'), 'Indicators modal must expose Sessions toggle');
+    assert.ok(indHtml.includes('data-action="toggle-msb-dashboard"'), 'Indicators modal must expose HUD Dashboard toggle');
+
+    const activeLayers = buildActiveIndicatorLayers(tab, false);
+    assert.ok(
+      activeLayers.some((l) => l.id === 'msbOb' && l.label === 'MSB & OB Probability [LuxAlgo]'),
+      'Object Tree must list active MSB & OB layer'
+    );
+  } finally {
+    state.activeModal = prevModal;
+    state.activeIndicatorCategory = prevCat;
+  }
+});
+

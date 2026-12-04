@@ -104,6 +104,7 @@ export function buildActiveIndicatorLayers(activeTab, isFa = false) {
     { on: Boolean(activeTab.showOverlayMacd), id: 'overlayMacd', label: 'Overlay MACD', cat: catOverlay, color: pal.overlayMacd, action: 'toggle-overlay-macd' },
     { on: Boolean(activeTab.showKillzones), id: 'killzones', label: 'Session Killzones', cat: catStruct, color: pal.killzones, action: 'toggle-killzones' },
     { on: Boolean(activeTab.showSmcStructure), id: 'smc', label: 'SMC (BOS / CHoCH / OB)', cat: catStruct, color: pal.smcBosBull || '#22C55E', action: 'toggle-smc-structure' },
+    { on: Boolean(activeTab.showMsbOb), id: 'msbOb', label: 'MSB & OB Probability [LuxAlgo]', cat: catStruct, color: pal.msbOb || '#10B981', action: 'toggle-msb-ob' },
     { on: Boolean(activeTab.showFvg), id: 'fvg', label: 'Fair Value Gaps (FVG)', cat: catStruct, color: pal.fvgBull || '#06B6D4', action: 'toggle-fvg' },
     { on: Boolean(activeTab.showVolumeProfile), id: 'volumeProfile', label: 'Volume Profile (VRVP)', cat: catStruct, color: pal.vrvpPoc || '#F59E0B', action: 'toggle-volume-profile' },
     { on: Boolean(activeTab.showPivotPoints), id: 'pivotPoints', label: `Pivot Points (${pivotType})`, cat: catStruct, color: pal.pivotP || '#8B5CF6', action: 'toggle-pivot-points' },

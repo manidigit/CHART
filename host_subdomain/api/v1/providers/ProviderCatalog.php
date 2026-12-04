@@ -10,8 +10,8 @@ use Throwable;
 
 /**
  * Centralized Catalog of Independent Data Collection Methods (`tvdatafeed` active; legacy
- * providers preserved as disabled/archived schemas) and the 79 Canonical Catalog Symbols
- * (22 default watchlist + 57 expanded global equities) with their Asset-Class Priority Rules.
+ * providers preserved as disabled/archived schemas) and the 94 Canonical Catalog Symbols
+ * (22 default watchlist + 72 expanded global equities) with their Asset-Class Priority Rules.
  */
 final class ProviderCatalog
 {
@@ -97,6 +97,21 @@ final class ProviderCatalog
             ['rank' => 77, 'symbol_code' => 'SAP',       'title_en' => 'SAP SE',                           'title_fa' => 'سهام اس‌آی‌پی (SAP)',              'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
             ['rank' => 78, 'symbol_code' => 'HSBC',      'title_en' => 'HSBC Holdings plc',                'title_fa' => 'سهام اچ‌اس‌بی‌سی (HSBC)',          'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
             ['rank' => 79, 'symbol_code' => '2222.SR',   'title_en' => 'Saudi Aramco (2222.SR)',           'title_fa' => 'سهام سعودی آرامکو (2222.SR)',      'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 80, 'symbol_code' => 'LAES',      'title_en' => 'SEALSQ Corp',                      'title_fa' => 'سهام سیل‌اس‌کیو (LAES)',           'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 81, 'symbol_code' => 'ARQQ',      'title_en' => 'Arqit Quantum Inc.',               'title_fa' => 'سهام آرکیت کوانتوم (ARQQ)',        'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 82, 'symbol_code' => 'BTQ',       'title_en' => 'BTQ Technologies Corp.',           'title_fa' => 'سهام بی‌تی‌کیو تکنولوژیز (BTQ)',   'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 83, 'symbol_code' => 'NET',       'title_en' => 'Cloudflare, Inc.',                 'title_fa' => 'سهام کلادفلر (NET)',               'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 84, 'symbol_code' => 'ZS',        'title_en' => 'Zscaler, Inc.',                    'title_fa' => 'سهام زی‌اسکیلر (ZS)',              'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 85, 'symbol_code' => 'PANW',      'title_en' => 'Palo Alto Networks, Inc.',         'title_fa' => 'سهام پالو آلتو نتورکس (PANW)',     'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 86, 'symbol_code' => 'STX',       'title_en' => 'Seagate Technology Holdings',      'title_fa' => 'سهام سی‌گیت (STX)',                'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 87, 'symbol_code' => 'WDC',       'title_en' => 'Western Digital Corporation',      'title_fa' => 'سهام وسترن دیجیتال (WDC)',         'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 88, 'symbol_code' => 'ABNB',      'title_en' => 'Airbnb, Inc.',                     'title_fa' => 'سهام ایربی‌ان‌بی (ABNB)',          'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 89, 'symbol_code' => 'DASH',      'title_en' => 'DoorDash, Inc.',                   'title_fa' => 'سهام دوردش (DASH)',                'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 90, 'symbol_code' => 'HUM',       'title_en' => 'Humana Inc.',                      'title_fa' => 'سهام هیومانا (HUM)',               'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 91, 'symbol_code' => 'VEEV',      'title_en' => 'Veeva Systems Inc.',               'title_fa' => 'سهام ویوا سیستمز (VEEV)',          'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 92, 'symbol_code' => 'COHR',      'title_en' => 'Coherent Corp.',                   'title_fa' => 'سهام کوهرنت (COHR)',               'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 93, 'symbol_code' => 'CIEN',      'title_en' => 'Ciena Corporation',                'title_fa' => 'سهام سینا (CIEN)',                 'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
+            ['rank' => 94, 'symbol_code' => 'UAL',       'title_en' => 'United Airlines Holdings',         'title_fa' => 'سهام یونایتد ایرلاینز (UAL)',      'category' => 'STOCKS',  'decimals' => 2, 'default_provider' => 'tvdatafeed', 'priority_chain' => ['tvdatafeed', 'yahoo_finance', 'twelve_data', 'stooq']],
         ];
     }
 
@@ -113,6 +128,7 @@ final class ProviderCatalog
             'WMT', 'COST', 'DIS', 'SBUX', 'MCD', 'KO',
             'LLY', 'UNH', 'PFE', 'XOM', 'CVX',
             'TSM', 'ASML', 'SSNLF', 'SKHY', 'BABA', 'NVO', 'TM', 'SAP', 'HSBC', '2222.SR', '2222SR',
+            'LAES', 'ARQQ', 'BTQ', 'NET', 'ZS', 'PANW', 'STX', 'WDC', 'ABNB', 'DASH', 'HUM', 'VEEV', 'COHR', 'CIEN', 'UAL',
         ];
         return match ($prov) {
             'eia_brent_spot' => 'Official FOB Spot',
@@ -153,7 +169,8 @@ final class ProviderCatalog
             'JPM', 'BAC', 'GS', 'V', 'MA', 'BRKB', 'HOOD', 'MSTR', 'PYPL', 'COIN',
             'WMT', 'COST', 'DIS', 'SBUX', 'MCD', 'KO',
             'LLY', 'UNH', 'PFE', 'XOM', 'CVX',
-            'TSM', 'ASML', 'SSNLF', 'SKHY', 'BABA', 'NVO', 'TM', 'SAP', 'HSBC', '2222SR' => 'chart_' . strtolower($clean) . '_stock',
+            'TSM', 'ASML', 'SSNLF', 'SKHY', 'BABA', 'NVO', 'TM', 'SAP', 'HSBC', '2222SR',
+            'LAES', 'ARQQ', 'BTQ', 'NET', 'ZS', 'PANW', 'STX', 'WDC', 'ABNB', 'DASH', 'HUM', 'VEEV', 'COHR', 'CIEN', 'UAL' => 'chart_' . strtolower($clean) . '_stock',
             default => 'chart_' . strtolower($clean) . '_custom',
         };
     }
@@ -305,6 +322,21 @@ final class ProviderCatalog
                     'SAP' => 'NYSE:SAP',
                     'HSBC' => 'NYSE:HSBC',
                     '2222.SR' => 'TADAWUL:2222',
+                    'LAES' => 'NASDAQ:LAES',
+                    'ARQQ' => 'NASDAQ:ARQQ',
+                    'BTQ' => 'NASDAQ:BTQ',
+                    'NET' => 'NYSE:NET',
+                    'ZS' => 'NASDAQ:ZS',
+                    'PANW' => 'NASDAQ:PANW',
+                    'STX' => 'NASDAQ:STX',
+                    'WDC' => 'NASDAQ:WDC',
+                    'ABNB' => 'NASDAQ:ABNB',
+                    'DASH' => 'NASDAQ:DASH',
+                    'HUM' => 'NYSE:HUM',
+                    'VEEV' => 'NYSE:VEEV',
+                    'COHR' => 'NYSE:COHR',
+                    'CIEN' => 'NYSE:CIEN',
+                    'UAL' => 'NASDAQ:UAL',
                 ], 'tvdatafeed'),
             ],
             [
@@ -423,6 +455,21 @@ final class ProviderCatalog
                     'SAP' => 'SAP',
                     'HSBC' => 'HSBC',
                     '2222.SR' => '2222.SR',
+                    'LAES' => 'LAES',
+                    'ARQQ' => 'ARQQ',
+                    'BTQ' => 'BTQ',
+                    'NET' => 'NET',
+                    'ZS' => 'ZS',
+                    'PANW' => 'PANW',
+                    'STX' => 'STX',
+                    'WDC' => 'WDC',
+                    'ABNB' => 'ABNB',
+                    'DASH' => 'DASH',
+                    'HUM' => 'HUM',
+                    'VEEV' => 'VEEV',
+                    'COHR' => 'COHR',
+                    'CIEN' => 'CIEN',
+                    'UAL' => 'UAL',
                 ], 'twelve_data'),
             ],
             [
@@ -538,6 +585,21 @@ final class ProviderCatalog
                     'SAP' => 'SAP',
                     'HSBC' => 'HSBC',
                     '2222.SR' => '2222.SR',
+                    'LAES' => 'LAES',
+                    'ARQQ' => 'ARQQ',
+                    'BTQ' => 'BTQ',
+                    'NET' => 'NET',
+                    'ZS' => 'ZS',
+                    'PANW' => 'PANW',
+                    'STX' => 'STX',
+                    'WDC' => 'WDC',
+                    'ABNB' => 'ABNB',
+                    'DASH' => 'DASH',
+                    'HUM' => 'HUM',
+                    'VEEV' => 'VEEV',
+                    'COHR' => 'COHR',
+                    'CIEN' => 'CIEN',
+                    'UAL' => 'UAL',
                 ], 'yahoo_finance'),
             ],
             [
@@ -633,6 +695,21 @@ final class ProviderCatalog
                     'SAP' => 'SAP.US',
                     'HSBC' => 'HSBC.US',
                     '2222.SR' => '2222.SR',
+                    'LAES' => 'LAES.US',
+                    'ARQQ' => 'ARQQ.US',
+                    'BTQ' => 'BTQ.US',
+                    'NET' => 'NET.US',
+                    'ZS' => 'ZS.US',
+                    'PANW' => 'PANW.US',
+                    'STX' => 'STX.US',
+                    'WDC' => 'WDC.US',
+                    'ABNB' => 'ABNB.US',
+                    'DASH' => 'DASH.US',
+                    'HUM' => 'HUM.US',
+                    'VEEV' => 'VEEV.US',
+                    'COHR' => 'COHR.US',
+                    'CIEN' => 'CIEN.US',
+                    'UAL' => 'UAL.US',
                 ], 'stooq'),
             ],
             [

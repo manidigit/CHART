@@ -75,7 +75,11 @@ function getOrComputeIndicatorCache(tab, candles, bbPeriod, bbStdDev) {
   const symCode = String(tab.symbolCode || 'XAUUSD').toUpperCase();
   const prov = String(tab.provider || 'tvdatafeed');
   const pivType = String(tab.pivotType || 'STANDARD').toUpperCase();
-  const cacheKey = `${n}_${firstMs}_${lastMs}_${lastClose}_${bbPeriod}_${bbStdDev}_${tf}_${symCode}_${prov}_${pivType}`;
+  const msbZNum = Math.max(
+    0.0,
+    Math.min(3.0, Number(tab.msbZScoreThreshold ?? state.chartPreferences.msbZScoreThreshold ?? 0.5))
+  );
+  const cacheKey = `${n}_${firstMs}_${lastMs}_${lastClose}_${bbPeriod}_${bbStdDev}_${tf}_${symCode}_${prov}_${pivType}_${msbZNum.toFixed(2)}`;
 
   if (!tab._indCache || tab._indCache.key !== cacheKey) {
     tab._indCache = {
@@ -107,6 +111,7 @@ function getOrComputeIndicatorCache(tab, candles, bbPeriod, bbStdDev) {
       cmf20: null,
       roc12: null,
       smc: null,
+      msbOb: null,
       pivots: null,
       vpKey: null,
       vp: null,
@@ -167,6 +172,12 @@ function getOrComputeIndicatorCache(tab, candles, bbPeriod, bbStdDev) {
     getRoc12: () => (cache.roc12 || (cache.roc12 = TechnicalIndicators.computeRoc(candles, 12))),
     getSmc: () =>
       cache.smc || (cache.smc = TechnicalIndicators.detectMarketStructureSmc(candles, 3)),
+    getMsbOb: () =>
+      cache.msbOb ||
+      (cache.msbOb = TechnicalIndicators.computeMsbObToolkit(candles, {
+        zScoreThreshold: msbZNum,
+        timeframe: tf,
+      })),
     getPivotPoints: () =>
       cache.pivots || (cache.pivots = TechnicalIndicators.computePivotPoints(candles, tf, symCode, pivType)),
     getSrZones: () =>
@@ -876,6 +887,202 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
           ctx.font = 'bold 8.5px "JetBrains Mono", monospace';
           ctx.fillText(eq.type, (x1 + x2) / 2 - 8, eq.type === 'EQH' ? y - 4 : y + 10);
         }
+      }
+    }
+  }
+
+  // 2B. Market Structure Break & OB Probability Toolkit [LuxAlgo]
+  if (tab.showMsbOb && candles.length >= 15) {
+    const msbData = indCache.getMsbOb();
+    const msbBullCol = indPal.msbObBull || '#10B981';
+    const msbBearCol = indPal.msbObBear || '#F43F5E';
+    const msbHpCol = indPal.msbHpOb || '#F59E0B';
+    const placedMsbLabels = [];
+    const reserveMsbBadge = (bx, by, bw, bh) => {
+      for (const prev of placedMsbLabels) {
+        const ox = !(bx + bw + 3 < prev.x || prev.x + prev.w + 3 < bx);
+        const oy = !(by + bh + 2 < prev.y || prev.y + prev.h + 2 < by);
+        if (ox && oy) return false;
+      }
+      placedMsbLabels.push({ x: bx, y: by, w: bw, h: bh });
+      return true;
+    };
+
+    // (a) Intraday Trading Session Ranges (Sydney, Tokyo, London, New York)
+    if (tab.msbShowSessions !== false && Array.isArray(msbData.sessions)) {
+      const sessionStyleMap = {
+        SYDNEY: { color: '#06B6D4', tag: 'SYD' },
+        TOKYO: { color: '#A855F7', tag: 'TKY' },
+        LONDON: { color: '#3B82F6', tag: 'LDN' },
+        NEW_YORK: { color: '#F59E0B', tag: 'NY' },
+      };
+      for (const sBox of msbData.sessions) {
+        if (sBox.endIndex < startIdx || sBox.startIndex >= endIdx) continue;
+        const visStart = Math.max(0, sBox.startIndex - startIdx);
+        const visEnd = Math.min(visible.length - 1, sBox.endIndex - startIdx);
+        const x1 = idxToX(visStart) - slotW * 0.45;
+        const x2 = Math.max(x1 + slotW, idxToX(visEnd) + slotW * 0.45);
+        const yTop = priceToY(sBox.high);
+        const yBot = priceToY(sBox.low);
+        const topY = Math.min(yTop, yBot);
+        const boxH = Math.max(4, Math.abs(yBot - yTop));
+        const st = sessionStyleMap[sBox.session] || { color: '#64748B', tag: sBox.label };
+
+        ctx.save();
+        ctx.fillStyle = hexToRgba(st.color, isDark ? 0.055 : 0.065);
+        ctx.fillRect(x1, topY, x2 - x1, boxH);
+        ctx.strokeStyle = hexToRgba(st.color, 0.45);
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(x1, topY, x2 - x1, boxH);
+        ctx.restore();
+
+        if (x2 - x1 >= 26) {
+          ctx.font = 'bold 8.5px "JetBrains Mono", monospace';
+          const tw = ctx.measureText(st.tag).width;
+          const bx = x1 + 3;
+          const by = topY - 12;
+          if (by >= topPad + 2 && reserveMsbBadge(bx, by, tw + 6, 11)) {
+            ctx.fillStyle = isDark ? 'rgba(19, 23, 34, 0.82)' : 'rgba(255, 255, 255, 0.88)';
+            ctx.fillRect(bx, by, tw + 6, 11);
+            ctx.fillStyle = st.color;
+            ctx.fillText(st.tag, bx + 3, by + 8.5);
+          }
+        }
+      }
+    }
+
+    // (b) Scored Order Blocks (Regular OB vs High-Probability HP-OB >= 80%)
+    if (Array.isArray(msbData.orderBlocks)) {
+      for (const ob of msbData.orderBlocks) {
+        if (ob.endIndex < startIdx || ob.startIndex >= endIdx) continue;
+        const visStart = Math.max(0, ob.startIndex - startIdx);
+        const visEnd = Math.min(visible.length - 1, ob.endIndex - startIdx);
+        const x1 = idxToX(visStart) - slotW * 0.4;
+        const x2 = ob.isMitigated
+          ? Math.max(x1 + slotW, idxToX(visEnd) + slotW * 0.4)
+          : Math.max(x1 + slotW * 2, chartW - 2);
+        const yTop = priceToY(ob.top);
+        const yBot = priceToY(ob.bottom);
+        const yMid = priceToY(ob.mid);
+        const topY = Math.min(yTop, yBot);
+        const boxH = Math.max(4, Math.abs(yBot - yTop));
+        const baseCol = ob.direction === 1 ? msbBullCol : msbBearCol;
+        const isHp = Boolean(ob.isHighProb);
+        const isMit = Boolean(ob.isMitigated);
+
+        ctx.save();
+        if (isHp) {
+          // High-Probability OB (>=80%): rich gradient fill, gold highlight border & directional accent bar
+          const grad = ctx.createLinearGradient(x1, topY, x2, topY);
+          grad.addColorStop(0, hexToRgba(baseCol, isMit ? 0.11 : 0.28));
+          grad.addColorStop(1, hexToRgba(msbHpCol, isMit ? 0.05 : 0.14));
+          ctx.fillStyle = grad;
+          ctx.fillRect(x1, topY, x2 - x1, boxH);
+
+          ctx.strokeStyle = hexToRgba(msbHpCol, isMit ? 0.35 : 0.92);
+          ctx.lineWidth = isMit ? 1 : 1.75;
+          if (isMit) ctx.setLineDash([4, 3]);
+          ctx.strokeRect(x1, topY, x2 - x1, boxH);
+
+          // Left directional accent strip
+          ctx.setLineDash([]);
+          ctx.fillStyle = hexToRgba(baseCol, isMit ? 0.45 : 0.95);
+          ctx.fillRect(x1, topY, Math.min(4, Math.max(2.5, x2 - x1)), boxH);
+        } else {
+          // Regular OB (<80%)
+          ctx.fillStyle = hexToRgba(baseCol, isMit ? 0.055 : 0.13);
+          ctx.fillRect(x1, topY, x2 - x1, boxH);
+
+          ctx.strokeStyle = hexToRgba(baseCol, isMit ? 0.24 : 0.56);
+          ctx.lineWidth = 1;
+          if (isMit) ctx.setLineDash([3, 3]);
+          ctx.strokeRect(x1, topY, x2 - x1, boxH);
+        }
+
+        // 50% Midpoint Line
+        if (boxH >= 7) {
+          ctx.beginPath();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = hexToRgba(isHp ? msbHpCol : baseCol, isMit ? 0.25 : 0.65);
+          ctx.lineWidth = 1;
+          ctx.moveTo(x1, yMid);
+          ctx.lineTo(x2, yMid);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Probability Score Badge
+        const labelText = isHp
+          ? `★ HP-OB ${ob.score}%${isMit ? ' ·M' : ''}`
+          : `OB ${ob.score}%${isMit ? ' ·M' : ''}`;
+        ctx.font = isHp
+          ? 'bold 9px "JetBrains Mono", monospace'
+          : '600 8.5px "JetBrains Mono", monospace';
+        const tw = ctx.measureText(labelText).width;
+        const bw = tw + 8;
+        const bh = 13;
+        const bx = Math.min(chartW - bw - 4, Math.max(x1 + 5, x2 - bw - 4));
+        const by = boxH >= bh + 2 ? topY + (boxH - bh) / 2 : topY - bh - 1;
+        if (x2 - x1 >= 34 && reserveMsbBadge(bx, by, bw, bh)) {
+          ctx.fillStyle = isDark ? 'rgba(15, 20, 32, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.strokeStyle = hexToRgba(isHp ? msbHpCol : baseCol, isMit ? 0.35 : 0.85);
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, bw, bh);
+          ctx.fillStyle = isHp ? msbHpCol : baseCol;
+          ctx.fillText(labelText, bx + 4, by + 9.5);
+        }
+      }
+    }
+
+    // (c) Momentum Z-Score Validated Market Structure Breaks (MSB)
+    if (Array.isArray(msbData.msbs)) {
+      for (const msb of msbData.msbs) {
+        if (msb.breakIndex < startIdx || msb.pivotIndex >= endIdx) continue;
+        const visStart = Math.max(0, msb.pivotIndex - startIdx);
+        const visBreak = Math.min(visible.length - 1, msb.breakIndex - startIdx);
+        const x1 = idxToX(visStart);
+        const x2 = idxToX(visBreak);
+        const y = priceToY(msb.price);
+        const col = msb.direction === 1 ? msbBullCol : msbBearCol;
+
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.stroke();
+
+        // Break confirmation dot
+        ctx.setLineDash([]);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x2, y, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const zSign = msb.zScore >= 0 ? '+' : '';
+        const tag = `${msb.direction === 1 ? 'MSB↑' : 'MSB↓'} Z${zSign}${Number(msb.zScore).toFixed(1)}`;
+        ctx.font = 'bold 8.5px "JetBrains Mono", monospace';
+        const tw = ctx.measureText(tag).width;
+        const bw = tw + 8;
+        const bh = 12;
+        const bx = Math.max(4, Math.min(chartW - bw - 4, (x1 + x2) / 2 - bw / 2));
+        let by = msb.direction === 1 ? y - bh - 3 : y + 3;
+        if (!reserveMsbBadge(bx, by, bw, bh)) {
+          by = msb.direction === 1 ? y + 3 : y - bh - 3;
+          if (!reserveMsbBadge(bx, by, bw, bh)) continue;
+        }
+        ctx.fillStyle = isDark ? 'rgba(15, 20, 32, 0.90)' : 'rgba(255, 255, 255, 0.94)';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = hexToRgba(col, 0.78);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.fillStyle = col;
+        ctx.fillText(tag, bx + 4, by + 9);
       }
     }
   }
@@ -2449,6 +2656,116 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
       ctx.fillStyle = item.color;
       ctx.fillText(item.text, boxX + 4, boxY + 9.2);
     }
+    ctx.restore();
+  }
+
+  // MSB & OB Probability Toolkit Mini-Dashboard HUD (Top-Right inside Price Pane)
+  if (tab.showMsbOb && tab.msbShowDashboard !== false && candles.length >= 15 && chartW >= 220 && chartH >= 130) {
+    const msbDash = indCache.getMsbOb().dashboard;
+    const msbBullCol = indPal.msbObBull || '#10B981';
+    const msbBearCol = indPal.msbObBear || '#F43F5E';
+    const msbHpCol = indPal.msbHpOb || '#F59E0B';
+    const cardW = Math.min(182, Math.max(152, chartW * 0.24));
+    const cardH = 92;
+    const cardX = chartW - cardW - 10;
+    const cardY = topPad + 8;
+
+    ctx.save();
+    // Rounded card background
+    const r = 8;
+    ctx.beginPath();
+    ctx.moveTo(cardX + r, cardY);
+    ctx.lineTo(cardX + cardW - r, cardY);
+    ctx.quadraticCurveTo(cardX + cardW, cardY, cardX + cardW, cardY + r);
+    ctx.lineTo(cardX + cardW, cardY + cardH - r);
+    ctx.quadraticCurveTo(cardX + cardW, cardY + cardH, cardX + cardW - r, cardY + cardH);
+    ctx.lineTo(cardX + r, cardY + cardH);
+    ctx.quadraticCurveTo(cardX, cardY + cardH, cardX, cardY + cardH - r);
+    ctx.lineTo(cardX, cardY + r);
+    ctx.quadraticCurveTo(cardX, cardY, cardX + r, cardY);
+    ctx.closePath();
+
+    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.93)';
+    ctx.fill();
+    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Header
+    ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+    ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
+    ctx.textAlign = 'left';
+    ctx.fillText('MSB & OB Toolkit', cardX + 9, cardY + 15);
+    ctx.font = 'bold 8.5px "JetBrains Mono", monospace';
+    ctx.fillStyle = msbHpCol;
+    ctx.textAlign = 'right';
+    ctx.fillText(`Z≥${Number(msbDash.zScoreThreshold).toFixed(1)}`, cardX + cardW - 9, cardY + 15);
+
+    // Subtle divider
+    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.09)';
+    ctx.beginPath();
+    ctx.moveTo(cardX + 8, cardY + 21);
+    ctx.lineTo(cardX + cardW - 8, cardY + 21);
+    ctx.stroke();
+
+    const relCol =
+      msbDash.reliabilityPct >= 70 ? msbBullCol : msbDash.reliabilityPct >= 45 ? msbHpCol : msbBearCol;
+    const mutedCol = isDark ? '#94A3B8' : '#64748B';
+    const valCol = isDark ? '#E2E8F0' : '#0F172A';
+
+    // Row 1: Reliability
+    ctx.font = '600 9px "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = mutedCol;
+    ctx.fillText('OB Reliability', cardX + 9, cardY + 35);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = relCol;
+    ctx.fillText(`${msbDash.reliabilityPct}%`, cardX + cardW - 9, cardY + 35);
+
+    // Mini reliability progress bar
+    const barX = cardX + 9;
+    const barY = cardY + 39;
+    const barW = cardW - 18;
+    ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.10)';
+    ctx.fillRect(barX, barY, barW, 3.5);
+    ctx.fillStyle = relCol;
+    ctx.fillRect(barX, barY, (barW * Math.max(0, Math.min(100, msbDash.reliabilityPct))) / 100, 3.5);
+
+    // Row 2: Active HP-OBs
+    ctx.textAlign = 'left';
+    ctx.fillStyle = mutedCol;
+    ctx.fillText('Active HP-OB', cardX + 9, cardY + 56);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = msbHpCol;
+    ctx.fillText(
+      `${msbDash.activeHpObs} (↑${msbDash.activeBullHpObs}/↓${msbDash.activeBearHpObs})`,
+      cardX + cardW - 9,
+      cardY + 56
+    );
+
+    // Row 3: Active OBs / MSBs
+    ctx.textAlign = 'left';
+    ctx.fillStyle = mutedCol;
+    ctx.fillText('Active OB / MSB', cardX + 9, cardY + 71);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = valCol;
+    ctx.fillText(`${msbDash.activeObs} / ${msbDash.msbCount}`, cardX + cardW - 9, cardY + 71);
+
+    // Row 4: Live Momentum Z-Score
+    const zVal = Number(msbDash.lastZScore || 0);
+    const zCol =
+      zVal >= msbDash.zScoreThreshold
+        ? msbBullCol
+        : zVal <= -msbDash.zScoreThreshold
+          ? msbBearCol
+          : mutedCol;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = mutedCol;
+    ctx.fillText('Mom Z-Score', cardX + 9, cardY + 85);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = zCol;
+    ctx.fillText(`${zVal >= 0 ? '+' : ''}${zVal.toFixed(2)}σ`, cardX + cardW - 9, cardY + 85);
+
     ctx.restore();
   }
 

@@ -618,6 +618,10 @@ class WorkspaceRepository(context: Context) {
                 showCmf20 = obj.optBoolean("showCmf20", false),
                 showRoc12 = obj.optBoolean("showRoc12", false),
                 showSmcStructure = obj.optBoolean("showSmcStructure", false),
+                showMsbOb = obj.optBoolean("showMsbOb", false),
+                msbZScoreThreshold = obj.optDouble("msbZScoreThreshold", 0.5).coerceIn(0.0, 3.0),
+                msbShowSessions = obj.optBoolean("msbShowSessions", true),
+                msbShowDashboard = obj.optBoolean("msbShowDashboard", true),
                 showFvg = obj.optBoolean("showFvg", false),
                 showVolumeProfile = obj.optBoolean("showVolumeProfile", false),
                 showPivotPoints = obj.optBoolean("showPivotPoints", false),
@@ -756,6 +760,10 @@ class WorkspaceRepository(context: Context) {
         obj.put("showCmf20", prefsObj.showCmf20)
         obj.put("showRoc12", prefsObj.showRoc12)
         obj.put("showSmcStructure", prefsObj.showSmcStructure)
+        obj.put("showMsbOb", prefsObj.showMsbOb)
+        obj.put("msbZScoreThreshold", prefsObj.msbZScoreThreshold.coerceIn(0.0, 3.0))
+        obj.put("msbShowSessions", prefsObj.msbShowSessions)
+        obj.put("msbShowDashboard", prefsObj.msbShowDashboard)
         obj.put("showFvg", prefsObj.showFvg)
         obj.put("showVolumeProfile", prefsObj.showVolumeProfile)
         obj.put("showPivotPoints", prefsObj.showPivotPoints)
@@ -1999,7 +2007,22 @@ class WorkspaceRepository(context: Context) {
                 Triple("chart_tm_stock", "TM", R.string.symbol_tm_name),
                 Triple("chart_sap_stock", "SAP", R.string.symbol_sap_name),
                 Triple("chart_hsbc_stock", "HSBC", R.string.symbol_hsbc_name),
-                Triple("chart_2222sr_stock", "2222.SR", R.string.symbol_2222sr_name)
+                Triple("chart_2222sr_stock", "2222.SR", R.string.symbol_2222sr_name),
+                Triple("chart_laes_stock", "LAES", R.string.symbol_laes_name),
+                Triple("chart_arqq_stock", "ARQQ", R.string.symbol_arqq_name),
+                Triple("chart_btq_stock", "BTQ", R.string.symbol_btq_name),
+                Triple("chart_net_stock", "NET", R.string.symbol_net_name),
+                Triple("chart_zs_stock", "ZS", R.string.symbol_zs_name),
+                Triple("chart_panw_stock", "PANW", R.string.symbol_panw_name),
+                Triple("chart_stx_stock", "STX", R.string.symbol_stx_name),
+                Triple("chart_wdc_stock", "WDC", R.string.symbol_wdc_name),
+                Triple("chart_abnb_stock", "ABNB", R.string.symbol_abnb_name),
+                Triple("chart_dash_stock", "DASH", R.string.symbol_dash_name),
+                Triple("chart_hum_stock", "HUM", R.string.symbol_hum_name),
+                Triple("chart_veev_stock", "VEEV", R.string.symbol_veev_name),
+                Triple("chart_cohr_stock", "COHR", R.string.symbol_cohr_name),
+                Triple("chart_cien_stock", "CIEN", R.string.symbol_cien_name),
+                Triple("chart_ual_stock", "UAL", R.string.symbol_ual_name)
             ).map { (chartId, symCode, resId) ->
                 SymbolConfig(
                     chartId = chartId,
@@ -2210,6 +2233,10 @@ class WorkspaceRepository(context: Context) {
                         showCmf20 = obj.optBoolean("showCmf20", false),
                         showRoc12 = obj.optBoolean("showRoc12", false),
                         showSmcStructure = obj.optBoolean("showSmcStructure", false),
+                        showMsbOb = obj.optBoolean("showMsbOb", false),
+                        msbZScoreThreshold = obj.optDouble("msbZScoreThreshold", curPrefs.msbZScoreThreshold).coerceIn(0.0, 3.0),
+                        msbShowSessions = obj.optBoolean("msbShowSessions", curPrefs.msbShowSessions),
+                        msbShowDashboard = obj.optBoolean("msbShowDashboard", curPrefs.msbShowDashboard),
                         showFvg = obj.optBoolean("showFvg", false),
                         showVolumeProfile = obj.optBoolean("showVolumeProfile", false),
                         showPivotPoints = obj.optBoolean("showPivotPoints", false),
@@ -2282,6 +2309,10 @@ class WorkspaceRepository(context: Context) {
                 .put("showCmf20", t.showCmf20)
                 .put("showRoc12", t.showRoc12)
                 .put("showSmcStructure", t.showSmcStructure)
+                .put("showMsbOb", t.showMsbOb)
+                .put("msbZScoreThreshold", t.msbZScoreThreshold.coerceIn(0.0, 3.0))
+                .put("msbShowSessions", t.msbShowSessions)
+                .put("msbShowDashboard", t.msbShowDashboard)
                 .put("showFvg", t.showFvg)
                 .put("showVolumeProfile", t.showVolumeProfile)
                 .put("showPivotPoints", t.showPivotPoints)
@@ -2423,6 +2454,10 @@ class WorkspaceRepository(context: Context) {
             .put("showCmf20", refTab?.showCmf20 ?: preferences.showCmf20)
             .put("showRoc12", refTab?.showRoc12 ?: preferences.showRoc12)
             .put("showSmcStructure", refTab?.showSmcStructure ?: preferences.showSmcStructure)
+            .put("showMsbOb", refTab?.showMsbOb ?: preferences.showMsbOb)
+            .put("msbZScoreThreshold", (refTab?.msbZScoreThreshold ?: preferences.msbZScoreThreshold).coerceIn(0.0, 3.0))
+            .put("msbShowSessions", refTab?.msbShowSessions ?: preferences.msbShowSessions)
+            .put("msbShowDashboard", refTab?.msbShowDashboard ?: preferences.msbShowDashboard)
             .put("showFvg", refTab?.showFvg ?: preferences.showFvg)
             .put("showVolumeProfile", refTab?.showVolumeProfile ?: preferences.showVolumeProfile)
             .put("showPivotPoints", refTab?.showPivotPoints ?: preferences.showPivotPoints)
@@ -2479,6 +2514,10 @@ class WorkspaceRepository(context: Context) {
                 .put("showCmf20", t.showCmf20)
                 .put("showRoc12", t.showRoc12)
                 .put("showSmcStructure", t.showSmcStructure)
+                .put("showMsbOb", t.showMsbOb)
+                .put("msbZScoreThreshold", t.msbZScoreThreshold.coerceIn(0.0, 3.0))
+                .put("msbShowSessions", t.msbShowSessions)
+                .put("msbShowDashboard", t.msbShowDashboard)
                 .put("showFvg", t.showFvg)
                 .put("showVolumeProfile", t.showVolumeProfile)
                 .put("showPivotPoints", t.showPivotPoints)
@@ -2728,6 +2767,13 @@ class WorkspaceRepository(context: Context) {
                     showCmf20 = resolveIndBool("showCmf20", cur.showCmf20),
                     showRoc12 = resolveIndBool("showRoc12", cur.showRoc12),
                     showSmcStructure = resolveIndBool("showSmcStructure", cur.showSmcStructure),
+                    showMsbOb = resolveIndBool("showMsbOb", cur.showMsbOb),
+                    msbZScoreThreshold = prefsJson.optDouble(
+                        "msbZScoreThreshold",
+                        refCloudTabObj?.optDouble("msbZScoreThreshold", cur.msbZScoreThreshold) ?: cur.msbZScoreThreshold
+                    ).coerceIn(0.0, 3.0),
+                    msbShowSessions = resolveIndBool("msbShowSessions", cur.msbShowSessions),
+                    msbShowDashboard = resolveIndBool("msbShowDashboard", cur.msbShowDashboard),
                     showFvg = resolveIndBool("showFvg", cur.showFvg),
                     showVolumeProfile = resolveIndBool("showVolumeProfile", cur.showVolumeProfile),
                     showPivotPoints = resolveIndBool("showPivotPoints", cur.showPivotPoints),
@@ -2839,6 +2885,10 @@ class WorkspaceRepository(context: Context) {
                             showCmf20 = obj.optBoolean("showCmf20", curPrefs.showCmf20),
                             showRoc12 = obj.optBoolean("showRoc12", curPrefs.showRoc12),
                             showSmcStructure = obj.optBoolean("showSmcStructure", curPrefs.showSmcStructure),
+                            showMsbOb = obj.optBoolean("showMsbOb", curPrefs.showMsbOb),
+                            msbZScoreThreshold = obj.optDouble("msbZScoreThreshold", curPrefs.msbZScoreThreshold).coerceIn(0.0, 3.0),
+                            msbShowSessions = obj.optBoolean("msbShowSessions", curPrefs.msbShowSessions),
+                            msbShowDashboard = obj.optBoolean("msbShowDashboard", curPrefs.msbShowDashboard),
                             showFvg = obj.optBoolean("showFvg", curPrefs.showFvg),
                             showVolumeProfile = obj.optBoolean("showVolumeProfile", curPrefs.showVolumeProfile),
                             showPivotPoints = obj.optBoolean("showPivotPoints", curPrefs.showPivotPoints),
@@ -2904,6 +2954,10 @@ class WorkspaceRepository(context: Context) {
                             showCmf20 = curPrefs.showCmf20,
                             showRoc12 = curPrefs.showRoc12,
                             showSmcStructure = curPrefs.showSmcStructure,
+                            showMsbOb = curPrefs.showMsbOb,
+                            msbZScoreThreshold = curPrefs.msbZScoreThreshold,
+                            msbShowSessions = curPrefs.msbShowSessions,
+                            msbShowDashboard = curPrefs.msbShowDashboard,
                             showFvg = curPrefs.showFvg,
                             showVolumeProfile = curPrefs.showVolumeProfile,
                             showPivotPoints = curPrefs.showPivotPoints,

@@ -35,7 +35,8 @@ final class StooqAdapter
             'USOIL' => 'cl.f',
             'SPX500USD' => '^spx',
             'NDQ' => '^ndx',
-            'NVDA', 'AMZN', 'TSLA', 'AAPL', 'GOOGL', 'MSFT', 'META', 'NFLX', 'AMD', 'UBER', 'NKE', 'IBM', 'SAN' => strtolower(trim($symbol)) . '.us',
+            'NVDA', 'AMZN', 'TSLA', 'AAPL', 'GOOGL', 'MSFT', 'META', 'NFLX', 'AMD', 'UBER', 'NKE', 'IBM', 'SAN',
+            'LAES', 'ARQQ', 'BTQ', 'NET', 'ZS', 'PANW', 'STX', 'WDC', 'ABNB', 'DASH', 'HUM', 'VEEV', 'COHR', 'CIEN', 'UAL' => strtolower(trim($symbol)) . '.us',
             default => strtolower(trim($symbol)),
         };
     }

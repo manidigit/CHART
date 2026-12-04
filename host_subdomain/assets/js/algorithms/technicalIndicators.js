@@ -1125,4 +1125,413 @@ export const TechnicalIndicators = {
       s4: null,
     };
   },
+
+  /**
+   * Market Structure Break & OB Probability Toolkit [LuxAlgo-inspired]:
+   * - Non-lookahead Swing High/Low pivot confirmation
+   * - Statistical Momentum Z-Score gate for Market Structure Breaks (MSB)
+   * - Automatic Order Block extraction with 50% midpoint, 0-99% Probability Score & HP-OB (>=80%)
+   * - Reliability & active HP-OB summary dashboard metrics
+   * - Intraday UTC Session Range boxes (Sydney, Tokyo, London, New York)
+   */
+  computeMsbObToolkit(candles = [], options = {}) {
+    const emptyResult = {
+      msbs: [],
+      orderBlocks: [],
+      sessions: [],
+      dashboard: {
+        reliabilityPct: 0,
+        hpReliabilityPct: 0,
+        totalObs: 0,
+        activeObs: 0,
+        activeHpObs: 0,
+        activeBullHpObs: 0,
+        activeBearHpObs: 0,
+        totalHpObs: 0,
+        msbCount: 0,
+        avgScore: 0,
+        lastZScore: 0,
+        zScoreThreshold: 0.5,
+      },
+    };
+    if (!Array.isArray(candles) || candles.length < 15) return emptyResult;
+
+    const n = candles.length;
+    const pivotLookback = Math.max(3, Math.min(20, Math.floor(Number(options.pivotLookback) || 7)));
+    const zWindow = Math.max(10, Math.min(100, Math.floor(Number(options.zScoreWindow) || 50)));
+    const zScoreThreshold = Math.max(
+      0.0,
+      Math.min(3.0, Number.isFinite(Number(options.zScoreThreshold)) ? Number(options.zScoreThreshold) : 0.5)
+    );
+    const hpThreshold = Math.max(50, Math.min(95, Number(options.hpThreshold) || 80));
+    const maxTotalObs = Math.max(4, Math.min(30, Math.floor(Number(options.maxTotalObs) || 18)));
+    const timeframe = String(options.timeframe || 'M15').toUpperCase();
+
+    const atrSeries = this.computeAtr(candles, 14);
+    const fallbackAtr =
+      candles.reduce((acc, c) => acc + Math.max(0, Number(c.high || 0) - Number(c.low || 0)), 0) /
+      Math.max(1, n);
+
+    // 1. Rolling Momentum Z-Score (1-bar price change standardized over zWindow)
+    const changes = new Array(n).fill(0);
+    for (let i = 1; i < n; i++) {
+      changes[i] = Number(candles[i].close || 0) - Number(candles[i - 1].close || 0);
+    }
+    const momZ = new Array(n).fill(0);
+    for (let i = 1; i < n; i++) {
+      const winStart = Math.max(1, i - zWindow + 1);
+      const count = i - winStart + 1;
+      if (count < 5) {
+        momZ[i] = 0;
+        continue;
+      }
+      let sum = 0;
+      for (let j = winStart; j <= i; j++) sum += changes[j];
+      const mean = sum / count;
+      let sq = 0;
+      for (let j = winStart; j <= i; j++) {
+        const d = changes[j] - mean;
+        sq += d * d;
+      }
+      const stdev = Math.sqrt(sq / count);
+      momZ[i] = stdev > 1e-12 ? (changes[i] - mean) / stdev : 0;
+    }
+
+    // Rolling 20-bar average volume
+    const avgVol = new Array(n).fill(0);
+    let volSum = 0;
+    const volWin = 20;
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(0, Number(candles[i].volume || 0));
+      volSum += v;
+      if (i >= volWin) {
+        volSum -= Math.max(0, Number(candles[i - volWin].volume || 0));
+      }
+      avgVol[i] = volSum / Math.min(i + 1, volWin);
+    }
+
+    // 2. Non-lookahead Swing High & Swing Low pivots
+    const swingHighs = [];
+    const swingLows = [];
+    for (let p = pivotLookback; p < n - pivotLookback; p++) {
+      const hi = Number(candles[p].high || 0);
+      const lo = Number(candles[p].low || 0);
+      let isHigh = true;
+      let isLow = true;
+      for (let j = p - pivotLookback; j <= p + pivotLookback; j++) {
+        if (j === p) continue;
+        const jh = Number(candles[j].high || 0);
+        const jl = Number(candles[j].low || 0);
+        if (j < p) {
+          if (jh > hi) isHigh = false;
+          if (jl < lo) isLow = false;
+        } else {
+          if (jh >= hi) isHigh = false;
+          if (jl <= lo) isLow = false;
+        }
+        if (!isHigh && !isLow) break;
+      }
+      if (isHigh) swingHighs.push({ index: p, price: hi, broken: false });
+      if (isLow) swingLows.push({ index: p, price: lo, broken: false });
+    }
+
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+    const scoreOrderBlock = (breakIdx, dir, zVal) => {
+      const bar = candles[breakIdx];
+      const o = Number(bar.open || 0);
+      const h = Number(bar.high || 0);
+      const l = Number(bar.low || 0);
+      const c = Number(bar.close || 0);
+      const vol = Math.max(0, Number(bar.volume || 0));
+      const localAtr = Math.max(atrSeries[breakIdx] || fallbackAtr, 1e-9);
+
+      const zNorm = clamp01((Math.abs(zVal) - 0.3) / 2.2);
+      const hasVol = avgVol[breakIdx] > 1e-9 && vol > 0;
+      let volNorm;
+      if (hasVol) {
+        const volRatio = vol / avgVol[breakIdx];
+        volNorm = clamp01((volRatio - 0.6) / 1.9);
+      } else {
+        const bodyRatio = Math.abs(c - o) / localAtr;
+        volNorm = clamp01((bodyRatio - 0.4) / 1.8);
+      }
+      const range = Math.max(0, h - l);
+      const rangeRatio = range / localAtr;
+      const closeConviction =
+        range > 1e-12 ? (dir === 1 ? (c - l) / range : (h - c) / range) : 0.5;
+      const dispNorm = clamp01(0.6 * clamp01((rangeRatio - 0.5) / 1.8) + 0.4 * clamp01(closeConviction));
+
+      const raw = Math.round(20 + 40 * zNorm + 22 * volNorm + 18 * dispNorm);
+      return Math.max(10, Math.min(99, raw));
+    };
+
+    const findOriginCandle = (breakIdx, pivotIdx, dir) => {
+      const searchStart = Math.max(0, Math.max(pivotIdx, breakIdx - 15));
+      for (let k = breakIdx - 1; k >= searchStart; k--) {
+        const o = Number(candles[k].open || 0);
+        const c = Number(candles[k].close || 0);
+        if (dir === 1 && c < o) return k;
+        if (dir === -1 && c > o) return k;
+      }
+      // Fallback: extreme candle preceding break
+      const fbStart = Math.max(0, breakIdx - 8);
+      let bestIdx = Math.max(0, breakIdx - 1);
+      for (let k = fbStart; k < breakIdx; k++) {
+        if (dir === 1 && Number(candles[k].low || 0) < Number(candles[bestIdx].low || 0)) {
+          bestIdx = k;
+        }
+        if (dir === -1 && Number(candles[k].high || 0) > Number(candles[bestIdx].high || 0)) {
+          bestIdx = k;
+        }
+      }
+      return bestIdx;
+    };
+
+    // 3. Detect Z-Score Gated MSBs & Extract Order Blocks
+    const msbs = [];
+    const orderBlocks = [];
+    let activeHigh = null;
+    let activeLow = null;
+    let shPtr = 0;
+    let slPtr = 0;
+
+    for (let i = 0; i < n; i++) {
+      while (shPtr < swingHighs.length && swingHighs[shPtr].index + pivotLookback <= i) {
+        activeHigh = { ...swingHighs[shPtr] };
+        shPtr++;
+      }
+      while (slPtr < swingLows.length && swingLows[slPtr].index + pivotLookback <= i) {
+        activeLow = { ...swingLows[slPtr] };
+        slPtr++;
+      }
+
+      const close = Number(candles[i].close || 0);
+      const z = momZ[i];
+
+      if (activeHigh && !activeHigh.broken && close > activeHigh.price) {
+        activeHigh.broken = true;
+        if (z >= zScoreThreshold) {
+          msbs.push({
+            direction: 1,
+            pivotIndex: activeHigh.index,
+            breakIndex: i,
+            price: activeHigh.price,
+            zScore: Number(z.toFixed(2)),
+          });
+          const obIdx = findOriginCandle(i, activeHigh.index, 1);
+          const obBar = candles[obIdx];
+          const top = Number(obBar.high || 0);
+          const bottom = Number(obBar.low || 0);
+          const score = scoreOrderBlock(i, 1, z);
+          orderBlocks.push({
+            direction: 1,
+            startIndex: obIdx,
+            breakIndex: i,
+            endIndex: n - 1,
+            top,
+            bottom,
+            mid: (top + bottom) / 2,
+            score,
+            isHighProb: score >= hpThreshold,
+            zScore: Number(z.toFixed(2)),
+            isMitigated: false,
+            mitigatedIndex: null,
+            tested: false,
+            respected: false,
+            touchCount: 0,
+          });
+        }
+      }
+
+      if (activeLow && !activeLow.broken && close < activeLow.price) {
+        activeLow.broken = true;
+        if (z <= -zScoreThreshold) {
+          msbs.push({
+            direction: -1,
+            pivotIndex: activeLow.index,
+            breakIndex: i,
+            price: activeLow.price,
+            zScore: Number(z.toFixed(2)),
+          });
+          const obIdx = findOriginCandle(i, activeLow.index, -1);
+          const obBar = candles[obIdx];
+          const top = Number(obBar.high || 0);
+          const bottom = Number(obBar.low || 0);
+          const score = scoreOrderBlock(i, -1, z);
+          orderBlocks.push({
+            direction: -1,
+            startIndex: obIdx,
+            breakIndex: i,
+            endIndex: n - 1,
+            top,
+            bottom,
+            mid: (top + bottom) / 2,
+            score,
+            isHighProb: score >= hpThreshold,
+            zScore: Number(z.toFixed(2)),
+            isMitigated: false,
+            mitigatedIndex: null,
+            tested: false,
+            respected: false,
+            touchCount: 0,
+          });
+        }
+      }
+    }
+
+    // 4. Evaluate Order Block Retests, Respect & Mitigation
+    for (const ob of orderBlocks) {
+      for (let m = ob.breakIndex + 1; m < n; m++) {
+        const hi = Number(candles[m].high || 0);
+        const lo = Number(candles[m].low || 0);
+        const cl = Number(candles[m].close || 0);
+
+        if (ob.direction === 1) {
+          if (cl < ob.bottom) {
+            ob.isMitigated = true;
+            ob.mitigatedIndex = m;
+            ob.endIndex = m;
+            break;
+          }
+          if (lo <= ob.top) {
+            ob.tested = true;
+            ob.touchCount++;
+            if (cl >= ob.mid) {
+              ob.respected = true;
+            }
+          } else if (ob.tested && cl > ob.top) {
+            ob.respected = true;
+          }
+        } else {
+          if (cl > ob.top) {
+            ob.isMitigated = true;
+            ob.mitigatedIndex = m;
+            ob.endIndex = m;
+            break;
+          }
+          if (hi >= ob.bottom) {
+            ob.tested = true;
+            ob.touchCount++;
+            if (cl <= ob.mid) {
+              ob.respected = true;
+            }
+          } else if (ob.tested && cl < ob.bottom) {
+            ob.respected = true;
+          }
+        }
+      }
+    }
+
+    // 5. Reliability & HP-OB Dashboard Metrics (computed across all detected OBs)
+    const totalObs = orderBlocks.length;
+    const activeObs = orderBlocks.filter((o) => !o.isMitigated).length;
+    const activeHpList = orderBlocks.filter((o) => !o.isMitigated && o.isHighProb);
+    const activeHpObs = activeHpList.length;
+    const activeBullHpObs = activeHpList.filter((o) => o.direction === 1).length;
+    const activeBearHpObs = activeHpList.filter((o) => o.direction === -1).length;
+    const totalHpObs = orderBlocks.filter((o) => o.isHighProb).length;
+
+    const resolvedObs = orderBlocks.filter((o) => o.respected || o.isMitigated);
+    const respectedObs = resolvedObs.filter((o) => o.respected).length;
+    const reliabilityPct =
+      resolvedObs.length > 0
+        ? Math.round((respectedObs / resolvedObs.length) * 100)
+        : totalObs > 0
+          ? 100
+          : 0;
+
+    const resolvedHp = orderBlocks.filter((o) => o.isHighProb && (o.respected || o.isMitigated));
+    const respectedHp = resolvedHp.filter((o) => o.respected).length;
+    const hpReliabilityPct =
+      resolvedHp.length > 0
+        ? Math.round((respectedHp / resolvedHp.length) * 100)
+        : totalHpObs > 0
+          ? 100
+          : 0;
+
+    const avgScore =
+      totalObs > 0 ? Math.round(orderBlocks.reduce((acc, o) => acc + o.score, 0) / totalObs) : 0;
+
+    // 6. Intraday UTC Trading Session Ranges (Sydney, Tokyo, London, New York)
+    const sessions = [];
+    const isIntraday = !['D1', 'W1', 'MN1'].includes(timeframe);
+    if (isIntraday) {
+      const sessionDefs = [
+        { key: 'SYDNEY', label: 'Sydney', startH: 22, endH: 7, wraps: true },
+        { key: 'TOKYO', label: 'Tokyo', startH: 0, endH: 9, wraps: false },
+        { key: 'LONDON', label: 'London', startH: 7, endH: 16, wraps: false },
+        { key: 'NEW_YORK', label: 'New York', startH: 13, endH: 22, wraps: false },
+      ];
+      for (const def of sessionDefs) {
+        const boxes = [];
+        let cur = null;
+        for (let i = 0; i < n; i++) {
+          const ms = Number(
+            candles[i].open_time_utc_ms || (candles[i].openTimeSec ? candles[i].openTimeSec * 1000 : 0)
+          );
+          if (!Number.isFinite(ms) || ms <= 0) continue;
+          const d = new Date(ms);
+          const h = d.getUTCHours();
+          const inWindow = def.wraps ? h >= def.startH || h < def.endH : h >= def.startH && h < def.endH;
+          if (!inWindow) {
+            if (cur) {
+              boxes.push(cur);
+              cur = null;
+            }
+            continue;
+          }
+          // Anchor wrapped Sydney session (22:00-07:00) to its starting UTC day
+          const anchorMs = def.wraps && h < def.endH ? ms - 86400000 : ms;
+          const ad = new Date(anchorMs);
+          const dayKey = `${ad.getUTCFullYear()}-${ad.getUTCMonth() + 1}-${ad.getUTCDate()}`;
+          const hi = Number(candles[i].high || 0);
+          const lo = Number(candles[i].low || 0);
+          if (!cur || cur.dayKey !== dayKey) {
+            if (cur) boxes.push(cur);
+            cur = {
+              session: def.key,
+              label: def.label,
+              dayKey,
+              startIndex: i,
+              endIndex: i,
+              high: hi,
+              low: lo,
+            };
+          } else {
+            cur.endIndex = i;
+            if (hi > cur.high) cur.high = hi;
+            if (lo < cur.low) cur.low = lo;
+          }
+        }
+        if (cur) boxes.push(cur);
+        // Keep last 3 occurrences per session to keep canvas clean
+        for (const b of boxes.slice(-3)) {
+          if (b.endIndex >= b.startIndex && b.high > b.low) {
+            sessions.push(b);
+          }
+        }
+      }
+    }
+
+    return {
+      msbs: msbs.slice(-24),
+      orderBlocks: orderBlocks.slice(-maxTotalObs),
+      sessions,
+      dashboard: {
+        reliabilityPct,
+        hpReliabilityPct,
+        totalObs,
+        activeObs,
+        activeHpObs,
+        activeBullHpObs,
+        activeBearHpObs,
+        totalHpObs,
+        msbCount: msbs.length,
+        avgScore,
+        lastZScore: Number((momZ[n - 1] || 0).toFixed(2)),
+        zScoreThreshold,
+      },
+    };
+  },
 };

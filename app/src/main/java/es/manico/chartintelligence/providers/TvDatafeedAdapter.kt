@@ -288,7 +288,8 @@ class TvDatafeedAdapter(
             "UBER", "NKE", "IBM", "SAN",
             "DELL", "ANET", "ORCL", "CRM", "GEV", "BE", "IONQ",
             "JPM", "BAC", "GS", "V", "MA", "WMT", "DIS", "MCD", "KO",
-            "LLY", "UNH", "PFE", "XOM", "CVX", "TSM", "BABA", "NVO", "TM", "SAP", "HSBC" -> "NYSE" to upperSym
+            "LLY", "UNH", "PFE", "XOM", "CVX", "TSM", "BABA", "NVO", "TM", "SAP", "HSBC",
+            "NET", "HUM", "VEEV", "COHR", "CIEN" -> "NYSE" to upperSym
             "BRK.B", "BRKB" -> "NYSE" to "BRK.B"
             "SPCX" -> "AMEX" to "SPCX"
             "SSNLF" -> "OTC" to "SSNLF"
@@ -297,7 +298,8 @@ class TvDatafeedAdapter(
             "NVDA", "AMZN", "TSLA", "AAPL", "GOOGL", "MSFT", "META", "NFLX", "AMD",
             "AVGO", "MU", "INTC", "MRVL", "AMAT", "LRCX", "QCOM", "SMCI", "SNDK",
             "PLTR", "ADBE", "CRWD", "CSCO", "APP", "NBIS", "CRWV", "RKLB", "RIVN",
-            "HOOD", "MSTR", "PYPL", "COIN", "COST", "SBUX", "ASML" -> "NASDAQ" to upperSym
+            "HOOD", "MSTR", "PYPL", "COIN", "COST", "SBUX", "ASML",
+            "LAES", "ARQQ", "BTQ", "ZS", "PANW", "STX", "WDC", "ABNB", "DASH", "UAL" -> "NASDAQ" to upperSym
             else -> "PEPPERSTONE" to upperSym
         }
 

@@ -879,6 +879,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         showCmf20 = curActive?.showCmf20 ?: curPrefs.showCmf20,
                         showRoc12 = curActive?.showRoc12 ?: curPrefs.showRoc12,
                         showSmcStructure = curActive?.showSmcStructure ?: curPrefs.showSmcStructure,
+                        showMsbOb = curActive?.showMsbOb ?: curPrefs.showMsbOb,
+                        msbZScoreThreshold = curActive?.msbZScoreThreshold ?: curPrefs.msbZScoreThreshold,
+                        msbShowSessions = curActive?.msbShowSessions ?: curPrefs.msbShowSessions,
+                        msbShowDashboard = curActive?.msbShowDashboard ?: curPrefs.msbShowDashboard,
                         showFvg = curActive?.showFvg ?: curPrefs.showFvg,
                         showVolumeProfile = curActive?.showVolumeProfile ?: curPrefs.showVolumeProfile,
                         showPivotPoints = curActive?.showPivotPoints ?: curPrefs.showPivotPoints,
@@ -951,6 +955,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 showCmf20 = curActive?.showCmf20 ?: curPrefs.showCmf20,
                 showRoc12 = curActive?.showRoc12 ?: curPrefs.showRoc12,
                 showSmcStructure = curActive?.showSmcStructure ?: curPrefs.showSmcStructure,
+                showMsbOb = curActive?.showMsbOb ?: curPrefs.showMsbOb,
+                msbZScoreThreshold = curActive?.msbZScoreThreshold ?: curPrefs.msbZScoreThreshold,
+                msbShowSessions = curActive?.msbShowSessions ?: curPrefs.msbShowSessions,
+                msbShowDashboard = curActive?.msbShowDashboard ?: curPrefs.msbShowDashboard,
                 showFvg = curActive?.showFvg ?: curPrefs.showFvg,
                 showVolumeProfile = curActive?.showVolumeProfile ?: curPrefs.showVolumeProfile,
                 showPivotPoints = curActive?.showPivotPoints ?: curPrefs.showPivotPoints,
@@ -1971,6 +1979,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun toggleMsbObOnActiveTab() {
+        val nextVal = !(_uiState.value.activeTab?.showMsbOb ?: _uiState.value.chartPreferences.showMsbOb)
+        updateIndicatorsInTabsAndPrefs(
+            tabTransform = { it.copy(showMsbOb = nextVal) },
+            prefTransform = { it.copy(showMsbOb = nextVal) }
+        )
+    }
+
+    fun setMsbZScoreThresholdOnActiveTab(threshold: Double) {
+        val clamped = threshold.coerceIn(0.0, 3.0)
+        updateIndicatorsInTabsAndPrefs(
+            tabTransform = { it.copy(msbZScoreThreshold = clamped, showMsbOb = true) },
+            prefTransform = { it.copy(msbZScoreThreshold = clamped, showMsbOb = true) }
+        )
+    }
+
+    fun toggleMsbSessionsOnActiveTab() {
+        val nextVal = !(_uiState.value.activeTab?.msbShowSessions ?: _uiState.value.chartPreferences.msbShowSessions)
+        updateIndicatorsInTabsAndPrefs(
+            tabTransform = { it.copy(msbShowSessions = nextVal, showMsbOb = true) },
+            prefTransform = { it.copy(msbShowSessions = nextVal, showMsbOb = true) }
+        )
+    }
+
+    fun toggleMsbDashboardOnActiveTab() {
+        val nextVal = !(_uiState.value.activeTab?.msbShowDashboard ?: _uiState.value.chartPreferences.msbShowDashboard)
+        updateIndicatorsInTabsAndPrefs(
+            tabTransform = { it.copy(msbShowDashboard = nextVal, showMsbOb = true) },
+            prefTransform = { it.copy(msbShowDashboard = nextVal, showMsbOb = true) }
+        )
+    }
+
     fun toggleFvgOnActiveTab() {
         val nextVal = !(_uiState.value.activeTab?.showFvg ?: _uiState.value.chartPreferences.showFvg)
         updateIndicatorsInTabsAndPrefs(
@@ -2534,6 +2574,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             showCmf20 = refreshedPrefs.showCmf20,
                             showRoc12 = refreshedPrefs.showRoc12,
                             showSmcStructure = refreshedPrefs.showSmcStructure,
+                            showMsbOb = refreshedPrefs.showMsbOb,
+                            msbZScoreThreshold = refreshedPrefs.msbZScoreThreshold,
+                            msbShowSessions = refreshedPrefs.msbShowSessions,
+                            msbShowDashboard = refreshedPrefs.msbShowDashboard,
                             showFvg = refreshedPrefs.showFvg,
                             showVolumeProfile = refreshedPrefs.showVolumeProfile,
                             showPivotPoints = refreshedPrefs.showPivotPoints,

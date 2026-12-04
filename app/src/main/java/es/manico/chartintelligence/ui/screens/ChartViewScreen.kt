@@ -174,6 +174,10 @@ fun ChartViewScreen(
     onToggleOverlayMacd: () -> Unit = {},
     onToggleAtr14: () -> Unit = {},
     onToggleSmcStructure: () -> Unit = {},
+    onToggleMsbOb: () -> Unit = {},
+    onSelectMsbZScoreThreshold: (Double) -> Unit = {},
+    onToggleMsbSessions: () -> Unit = {},
+    onToggleMsbDashboard: () -> Unit = {},
     onToggleFvg: () -> Unit = {},
     onToggleVolumeProfile: () -> Unit = {},
     onTogglePivotPoints: () -> Unit = {},
@@ -723,7 +727,7 @@ fun ChartViewScreen(
                         activeTab.showAtr14 || activeTab.showAdx14 || activeTab.showStoch14 ||
                         activeTab.showCci20 || activeTab.showWillR14 || activeTab.showObv ||
                         activeTab.showCmf20 || activeTab.showRoc12 ||
-                        activeTab.showSmcStructure || activeTab.showFvg || activeTab.showVolumeProfile ||
+                        activeTab.showSmcStructure || activeTab.showMsbOb || activeTab.showFvg || activeTab.showVolumeProfile ||
                         activeTab.showPivotPoints || activeTab.showSrZones || activeTab.showCandlePatterns
                     val hasActiveIndicator = hasOverlayIndicator || activeTab.showVolume
                     Box(
@@ -1242,6 +1246,21 @@ fun ChartViewScreen(
                                                     )
                                                 ),
                                                 StudyRowSpec(
+                                                    colorKey = "msbOb",
+                                                    title = "MSB & OB Probability [LuxAlgo]",
+                                                    subtitle = "Momentum Z-Score MSB, Scored OB / HP-OB (≥80%), HUD & Sessions",
+                                                    color = preferences.msbObColor,
+                                                    checked = activeTab.showMsbOb,
+                                                    onToggle = onToggleMsbOb,
+                                                    testTag = "chart_msb_ob_toggle_button",
+                                                    badge = "HP-OB",
+                                                    subColors = listOf(
+                                                        SubComponentColorSpec("msbObBull", "Bull MSB/OB", preferences.msbObBullColor, "OB↑"),
+                                                        SubComponentColorSpec("msbObBear", "Bear MSB/OB", preferences.msbObBearColor, "OB↓"),
+                                                        SubComponentColorSpec("msbHpOb", "HP-OB ≥80%", preferences.msbHpObColor, "★HP")
+                                                    )
+                                                ),
+                                                StudyRowSpec(
                                                     colorKey = "fvg",
                                                     title = "FVG / Imbalance Zones",
                                                     subtitle = "3-Candle Bullish & Bearish Fair Value Gaps",
@@ -1682,6 +1701,105 @@ fun ChartViewScreen(
                                                                 color = MaterialTheme.colorScheme.onSurface
                                                             )
                                                         }
+                                                    }
+                                                }
+                                            }
+
+                                            if (section.key == "smc") {
+                                                val curZ = activeTab.msbZScoreThreshold
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = "MSB Z-Score:",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    for (zOpt in listOf(0.5, 1.0, 1.5)) {
+                                                        val isSelected = kotlin.math.abs(curZ - zOpt) < 0.05
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .heightIn(min = 48.dp)
+                                                                .clip(RoundedCornerShape(8.dp))
+                                                                .background(
+                                                                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                                    else MaterialTheme.colorScheme.background
+                                                                )
+                                                                .border(
+                                                                    1.dp,
+                                                                    if (isSelected) MaterialTheme.colorScheme.primary else palette.cardBorder,
+                                                                    RoundedCornerShape(8.dp)
+                                                                )
+                                                                .clickable { onSelectMsbZScoreThreshold(zOpt) }
+                                                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                                .testTag("msb_zscore_chip_${zOpt.toString().replace('.', '_')}"),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text(
+                                                                text = String.format(java.util.Locale.US, "Z ≥ %.1f", zOpt),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontFamily = JetBrainsMonoFontFamily,
+                                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                                color = MaterialTheme.colorScheme.onSurface
+                                                            )
+                                                        }
+                                                    }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .heightIn(min = 48.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(
+                                                                if (activeTab.msbShowSessions) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                                else MaterialTheme.colorScheme.background
+                                                            )
+                                                            .border(
+                                                                1.dp,
+                                                                if (activeTab.msbShowSessions) MaterialTheme.colorScheme.primary else palette.cardBorder,
+                                                                RoundedCornerShape(8.dp)
+                                                            )
+                                                            .clickable { onToggleMsbSessions() }
+                                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                            .testTag("msb_sessions_toggle_chip"),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            text = "Sessions",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontFamily = JetBrainsMonoFontFamily,
+                                                            fontWeight = if (activeTab.msbShowSessions) FontWeight.Bold else FontWeight.Medium,
+                                                            color = MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                    }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .heightIn(min = 48.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(
+                                                                if (activeTab.msbShowDashboard) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                                else MaterialTheme.colorScheme.background
+                                                            )
+                                                            .border(
+                                                                1.dp,
+                                                                if (activeTab.msbShowDashboard) MaterialTheme.colorScheme.primary else palette.cardBorder,
+                                                                RoundedCornerShape(8.dp)
+                                                            )
+                                                            .clickable { onToggleMsbDashboard() }
+                                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                            .testTag("msb_dashboard_toggle_chip"),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            text = "HUD",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontFamily = JetBrainsMonoFontFamily,
+                                                            fontWeight = if (activeTab.msbShowDashboard) FontWeight.Bold else FontWeight.Medium,
+                                                            color = MaterialTheme.colorScheme.onSurface
+                                                        )
                                                     }
                                                 }
                                             }
@@ -2505,6 +2623,7 @@ fun ChartViewScreen(
                                     if (activeTab.showMtfEma) add(ActiveIndicatorLayer("mtf_ema", "MTF EMA", catOverlay, Color(0xFFF43F5E), onToggleMtfEma))
                                     if (activeTab.showKillzones) add(ActiveIndicatorLayer("killzones", "Session Killzones", catStruct, Color(0xFF64748B), onToggleKillzones))
                                     if (activeTab.showSmcStructure) add(ActiveIndicatorLayer("smc", "SMC BOS / CHoCH / OB", catStruct, Color(0xFF22C55E), onToggleSmcStructure))
+                                    if (activeTab.showMsbOb) add(ActiveIndicatorLayer("msb_ob", "MSB & OB Probability [LuxAlgo]", catStruct, preferences.msbObColor, onToggleMsbOb))
                                     if (activeTab.showFvg) add(ActiveIndicatorLayer("fvg", "Fair Value Gaps (FVG)", catStruct, Color(0xFF06B6D4), onToggleFvg))
                                     if (activeTab.showVolumeProfile) add(ActiveIndicatorLayer("vp", "Volume Profile (VP)", catStruct, Color(0xFFF59E0B), onToggleVolumeProfile))
                                     if (activeTab.showPivotPoints) add(ActiveIndicatorLayer("pivots", "Pivot Points (${activeTab.pivotType})", catStruct, Color(0xFF8B5CF6), onTogglePivotPoints))

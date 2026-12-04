@@ -87,7 +87,8 @@ enum class ProviderId(
             "JPM", "BAC", "GS", "V", "MA", "BRK.B", "HOOD", "MSTR", "PYPL", "COIN",
             "WMT", "COST", "DIS", "SBUX", "MCD", "KO",
             "LLY", "UNH", "PFE", "XOM", "CVX",
-            "TSM", "ASML", "SSNLF", "SKHY", "BABA", "NVO", "TM", "SAP", "HSBC", "2222.SR"
+            "TSM", "ASML", "SSNLF", "SKHY", "BABA", "NVO", "TM", "SAP", "HSBC", "2222.SR",
+            "LAES", "ARQQ", "BTQ", "NET", "ZS", "PANW", "STX", "WDC", "ABNB", "DASH", "HUM", "VEEV", "COHR", "CIEN", "UAL"
         )
 
         fun isStock(symbolCode: String): Boolean {
@@ -201,7 +202,22 @@ enum class ProviderId(
                     ProviderSourceSymbolSpec("TM", "NYSE:TM", "سهام تویوتا موتور (TM)", "Toyota Motor Corporation"),
                     ProviderSourceSymbolSpec("SAP", "NYSE:SAP", "سهام اس‌آی‌پی (SAP)", "SAP SE"),
                     ProviderSourceSymbolSpec("HSBC", "NYSE:HSBC", "سهام اچ‌اس‌بی‌سی (HSBC)", "HSBC Holdings plc"),
-                    ProviderSourceSymbolSpec("2222.SR", "TADAWUL:2222", "سهام سعودی آرامکو (2222.SR)", "Saudi Aramco (2222.SR)")
+                    ProviderSourceSymbolSpec("2222.SR", "TADAWUL:2222", "سهام سعودی آرامکو (2222.SR)", "Saudi Aramco (2222.SR)"),
+                    ProviderSourceSymbolSpec("LAES", "NASDAQ:LAES", "سهام سیل‌اس‌کیو (LAES)", "SEALSQ Corp"),
+                    ProviderSourceSymbolSpec("ARQQ", "NASDAQ:ARQQ", "سهام آرکیت کوانتوم (ARQQ)", "Arqit Quantum Inc."),
+                    ProviderSourceSymbolSpec("BTQ", "NASDAQ:BTQ", "سهام بی‌تی‌کیو تکنولوژیز (BTQ)", "BTQ Technologies Corp."),
+                    ProviderSourceSymbolSpec("NET", "NYSE:NET", "سهام کلادفلر (NET)", "Cloudflare, Inc."),
+                    ProviderSourceSymbolSpec("ZS", "NASDAQ:ZS", "سهام زی‌اسکیلر (ZS)", "Zscaler, Inc."),
+                    ProviderSourceSymbolSpec("PANW", "NASDAQ:PANW", "سهام پالو آلتو نتورکس (PANW)", "Palo Alto Networks, Inc."),
+                    ProviderSourceSymbolSpec("STX", "NASDAQ:STX", "سهام سی‌گیت (STX)", "Seagate Technology Holdings"),
+                    ProviderSourceSymbolSpec("WDC", "NASDAQ:WDC", "سهام وسترن دیجیتال (WDC)", "Western Digital Corporation"),
+                    ProviderSourceSymbolSpec("ABNB", "NASDAQ:ABNB", "سهام ایربی‌ان‌بی (ABNB)", "Airbnb, Inc."),
+                    ProviderSourceSymbolSpec("DASH", "NASDAQ:DASH", "سهام دوردش (DASH)", "DoorDash, Inc."),
+                    ProviderSourceSymbolSpec("HUM", "NYSE:HUM", "سهام هیومانا (HUM)", "Humana Inc."),
+                    ProviderSourceSymbolSpec("VEEV", "NYSE:VEEV", "سهام ویوا سیستمز (VEEV)", "Veeva Systems Inc."),
+                    ProviderSourceSymbolSpec("COHR", "NYSE:COHR", "سهام کوهرنت (COHR)", "Coherent Corp."),
+                    ProviderSourceSymbolSpec("CIEN", "NYSE:CIEN", "سهام سینا (CIEN)", "Ciena Corporation"),
+                    ProviderSourceSymbolSpec("UAL", "NASDAQ:UAL", "سهام یونایتد ایرلاینز (UAL)", "United Airlines Holdings")
                 )
             ),
             ProviderMethodSpec(
@@ -313,7 +329,22 @@ enum class ProviderId(
                     ProviderSourceSymbolSpec("TM", "TM", "تویوتا موتور (TM)", "Toyota Motor"),
                     ProviderSourceSymbolSpec("SAP", "SAP", "اس‌آی‌پی (SAP)", "SAP SE"),
                     ProviderSourceSymbolSpec("HSBC", "HSBC", "اچ‌اس‌بی‌سی (HSBC)", "HSBC Holdings"),
-                    ProviderSourceSymbolSpec("2222.SR", "2222.SR", "سعودی آرامکو (2222.SR)", "Saudi Aramco")
+                    ProviderSourceSymbolSpec("2222.SR", "2222.SR", "سعودی آرامکو (2222.SR)", "Saudi Aramco"),
+                    ProviderSourceSymbolSpec("LAES", "LAES", "سهام سیل‌اس‌کیو (LAES)", "SEALSQ Corp"),
+                    ProviderSourceSymbolSpec("ARQQ", "ARQQ", "سهام آرکیت کوانتوم (ARQQ)", "Arqit Quantum Inc."),
+                    ProviderSourceSymbolSpec("BTQ", "BTQ", "سهام بی‌تی‌کیو تکنولوژیز (BTQ)", "BTQ Technologies Corp."),
+                    ProviderSourceSymbolSpec("NET", "NET", "سهام کلادفلر (NET)", "Cloudflare, Inc."),
+                    ProviderSourceSymbolSpec("ZS", "ZS", "سهام زی‌اسکیلر (ZS)", "Zscaler, Inc."),
+                    ProviderSourceSymbolSpec("PANW", "PANW", "سهام پالو آلتو نتورکس (PANW)", "Palo Alto Networks, Inc."),
+                    ProviderSourceSymbolSpec("STX", "STX", "سهام سی‌گیت (STX)", "Seagate Technology Holdings"),
+                    ProviderSourceSymbolSpec("WDC", "WDC", "سهام وسترن دیجیتال (WDC)", "Western Digital Corporation"),
+                    ProviderSourceSymbolSpec("ABNB", "ABNB", "سهام ایربی‌ان‌بی (ABNB)", "Airbnb, Inc."),
+                    ProviderSourceSymbolSpec("DASH", "DASH", "سهام دوردش (DASH)", "DoorDash, Inc."),
+                    ProviderSourceSymbolSpec("HUM", "HUM", "سهام هیومانا (HUM)", "Humana Inc."),
+                    ProviderSourceSymbolSpec("VEEV", "VEEV", "سهام ویوا سیستمز (VEEV)", "Veeva Systems Inc."),
+                    ProviderSourceSymbolSpec("COHR", "COHR", "سهام کوهرنت (COHR)", "Coherent Corp."),
+                    ProviderSourceSymbolSpec("CIEN", "CIEN", "سهام سینا (CIEN)", "Ciena Corporation"),
+                    ProviderSourceSymbolSpec("UAL", "UAL", "سهام یونایتد ایرلاینز (UAL)", "United Airlines Holdings")
                 )
             ),
             ProviderMethodSpec(
@@ -422,7 +453,22 @@ enum class ProviderId(
                     ProviderSourceSymbolSpec("TM", "TM", "تویوتا موتور (TM)", "Toyota Motor"),
                     ProviderSourceSymbolSpec("SAP", "SAP", "اس‌آی‌پی (SAP)", "SAP SE"),
                     ProviderSourceSymbolSpec("HSBC", "HSBC", "اچ‌اس‌بی‌سی (HSBC)", "HSBC Holdings"),
-                    ProviderSourceSymbolSpec("2222.SR", "2222.SR", "سعودی آرامکو (2222.SR)", "Saudi Aramco")
+                    ProviderSourceSymbolSpec("2222.SR", "2222.SR", "سعودی آرامکو (2222.SR)", "Saudi Aramco"),
+                    ProviderSourceSymbolSpec("LAES", "LAES", "سهام سیل‌اس‌کیو (LAES)", "SEALSQ Corp"),
+                    ProviderSourceSymbolSpec("ARQQ", "ARQQ", "سهام آرکیت کوانتوم (ARQQ)", "Arqit Quantum Inc."),
+                    ProviderSourceSymbolSpec("BTQ", "BTQ", "سهام بی‌تی‌کیو تکنولوژیز (BTQ)", "BTQ Technologies Corp."),
+                    ProviderSourceSymbolSpec("NET", "NET", "سهام کلادفلر (NET)", "Cloudflare, Inc."),
+                    ProviderSourceSymbolSpec("ZS", "ZS", "سهام زی‌اسکیلر (ZS)", "Zscaler, Inc."),
+                    ProviderSourceSymbolSpec("PANW", "PANW", "سهام پالو آلتو نتورکس (PANW)", "Palo Alto Networks, Inc."),
+                    ProviderSourceSymbolSpec("STX", "STX", "سهام سی‌گیت (STX)", "Seagate Technology Holdings"),
+                    ProviderSourceSymbolSpec("WDC", "WDC", "سهام وسترن دیجیتال (WDC)", "Western Digital Corporation"),
+                    ProviderSourceSymbolSpec("ABNB", "ABNB", "سهام ایربی‌ان‌بی (ABNB)", "Airbnb, Inc."),
+                    ProviderSourceSymbolSpec("DASH", "DASH", "سهام دوردش (DASH)", "DoorDash, Inc."),
+                    ProviderSourceSymbolSpec("HUM", "HUM", "سهام هیومانا (HUM)", "Humana Inc."),
+                    ProviderSourceSymbolSpec("VEEV", "VEEV", "سهام ویوا سیستمز (VEEV)", "Veeva Systems Inc."),
+                    ProviderSourceSymbolSpec("COHR", "COHR", "سهام کوهرنت (COHR)", "Coherent Corp."),
+                    ProviderSourceSymbolSpec("CIEN", "CIEN", "سهام سینا (CIEN)", "Ciena Corporation"),
+                    ProviderSourceSymbolSpec("UAL", "UAL", "سهام یونایتد ایرلاینز (UAL)", "United Airlines Holdings")
                 )
             ),
             ProviderMethodSpec(
@@ -514,7 +560,22 @@ enum class ProviderId(
                     ProviderSourceSymbolSpec("TM", "TM.US", "سهام تویوتا موتور (TM)", "Toyota Motor Corporation"),
                     ProviderSourceSymbolSpec("SAP", "SAP.US", "سهام اس‌آی‌پی (SAP)", "SAP SE"),
                     ProviderSourceSymbolSpec("HSBC", "HSBC.US", "سهام اچ‌اس‌بی‌سی (HSBC)", "HSBC Holdings plc"),
-                    ProviderSourceSymbolSpec("2222.SR", "2222.SR", "سهام سعودی آرامکو (2222.SR)", "Saudi Aramco (2222.SR)")
+                    ProviderSourceSymbolSpec("2222.SR", "2222.SR", "سهام سعودی آرامکو (2222.SR)", "Saudi Aramco (2222.SR)"),
+                    ProviderSourceSymbolSpec("LAES", "LAES.US", "سهام سیل‌اس‌کیو (LAES)", "SEALSQ Corp"),
+                    ProviderSourceSymbolSpec("ARQQ", "ARQQ.US", "سهام آرکیت کوانتوم (ARQQ)", "Arqit Quantum Inc."),
+                    ProviderSourceSymbolSpec("BTQ", "BTQ.US", "سهام بی‌تی‌کیو تکنولوژیز (BTQ)", "BTQ Technologies Corp."),
+                    ProviderSourceSymbolSpec("NET", "NET.US", "سهام کلادفلر (NET)", "Cloudflare, Inc."),
+                    ProviderSourceSymbolSpec("ZS", "ZS.US", "سهام زی‌اسکیلر (ZS)", "Zscaler, Inc."),
+                    ProviderSourceSymbolSpec("PANW", "PANW.US", "سهام پالو آلتو نتورکس (PANW)", "Palo Alto Networks, Inc."),
+                    ProviderSourceSymbolSpec("STX", "STX.US", "سهام سی‌گیت (STX)", "Seagate Technology Holdings"),
+                    ProviderSourceSymbolSpec("WDC", "WDC.US", "سهام وسترن دیجیتال (WDC)", "Western Digital Corporation"),
+                    ProviderSourceSymbolSpec("ABNB", "ABNB.US", "سهام ایربی‌ان‌بی (ABNB)", "Airbnb, Inc."),
+                    ProviderSourceSymbolSpec("DASH", "DASH.US", "سهام دوردش (DASH)", "DoorDash, Inc."),
+                    ProviderSourceSymbolSpec("HUM", "HUM.US", "سهام هیومانا (HUM)", "Humana Inc."),
+                    ProviderSourceSymbolSpec("VEEV", "VEEV.US", "سهام ویوا سیستمز (VEEV)", "Veeva Systems Inc."),
+                    ProviderSourceSymbolSpec("COHR", "COHR.US", "سهام کوهرنت (COHR)", "Coherent Corp."),
+                    ProviderSourceSymbolSpec("CIEN", "CIEN.US", "سهام سینا (CIEN)", "Ciena Corporation"),
+                    ProviderSourceSymbolSpec("UAL", "UAL.US", "سهام یونایتد ایرلاینز (UAL)", "United Airlines Holdings")
                 )
             ),
             ProviderMethodSpec(

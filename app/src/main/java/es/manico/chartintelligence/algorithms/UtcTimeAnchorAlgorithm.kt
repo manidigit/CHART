@@ -90,7 +90,8 @@ object UtcTimeAnchorAlgorithm {
         "JPM", "BAC", "GS", "V", "MA", "BRK.B", "BRKB", "HOOD", "MSTR", "PYPL", "COIN",
         "WMT", "COST", "DIS", "SBUX", "MCD", "KO",
         "LLY", "UNH", "PFE", "XOM", "CVX",
-        "TSM", "ASML", "SSNLF", "SKHY", "BABA", "NVO", "TM", "SAP", "HSBC", "2222.SR", "2222SR"
+        "TSM", "ASML", "SSNLF", "SKHY", "BABA", "NVO", "TM", "SAP", "HSBC", "2222.SR", "2222SR",
+        "LAES", "ARQQ", "BTQ", "NET", "ZS", "PANW", "STX", "WDC", "ABNB", "DASH", "HUM", "VEEV", "COHR", "CIEN", "UAL"
     )
 
     private val legacyChartIdMap = mapOf(
@@ -177,7 +178,22 @@ object UtcTimeAnchorAlgorithm {
         "SAP" to "chart_sap_stock",
         "HSBC" to "chart_hsbc_stock",
         "2222.SR" to "chart_2222sr_stock",
-        "2222SR" to "chart_2222sr_stock"
+        "2222SR" to "chart_2222sr_stock",
+        "LAES" to "chart_laes_stock",
+        "ARQQ" to "chart_arqq_stock",
+        "BTQ" to "chart_btq_stock",
+        "NET" to "chart_net_stock",
+        "ZS" to "chart_zs_stock",
+        "PANW" to "chart_panw_stock",
+        "STX" to "chart_stx_stock",
+        "WDC" to "chart_wdc_stock",
+        "ABNB" to "chart_abnb_stock",
+        "DASH" to "chart_dash_stock",
+        "HUM" to "chart_hum_stock",
+        "VEEV" to "chart_veev_stock",
+        "COHR" to "chart_cohr_stock",
+        "CIEN" to "chart_cien_stock",
+        "UAL" to "chart_ual_stock"
     )
 
     fun canonicalChartKey(symbolCode: String, timeframe: String): String {
@@ -391,7 +407,8 @@ object UtcTimeAnchorAlgorithm {
                 "UBER", "NKE", "IBM", "SAN",
                 "DELL", "ANET", "ORCL", "CRM", "GEV", "BE", "IONQ",
                 "JPM", "BAC", "GS", "V", "MA", "WMT", "DIS", "MCD", "KO",
-                "LLY", "UNH", "PFE", "XOM", "CVX", "TSM", "BABA", "NVO", "TM", "SAP", "HSBC" -> "NYSE:$sym"
+                "LLY", "UNH", "PFE", "XOM", "CVX", "TSM", "BABA", "NVO", "TM", "SAP", "HSBC",
+                "NET", "HUM", "VEEV", "COHR", "CIEN" -> "NYSE:$sym"
                 "BRK.B", "BRKB" -> "NYSE:BRK.B"
                 "SPCX" -> "AMEX:SPCX"
                 "SSNLF" -> "OTC:SSNLF"

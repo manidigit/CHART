@@ -321,6 +321,21 @@ fun resolveBadgeMonogram(symbolCode: String): String {
         "SAP" -> "SAP"
         "HSBC" -> "HSB"
         "2222.SR", "2222SR" -> "ARM"
+        "LAES" -> "LA"
+        "ARQQ" -> "AQ"
+        "BTQ" -> "BTQ"
+        "NET" -> "NET"
+        "ZS" -> "ZS"
+        "PANW" -> "PAN"
+        "STX" -> "STX"
+        "WDC" -> "WDC"
+        "ABNB" -> "ABN"
+        "DASH" -> "DSH"
+        "HUM" -> "HUM"
+        "VEEV" -> "VEV"
+        "COHR" -> "COH"
+        "CIEN" -> "CIE"
+        "UAL" -> "UAL"
         "BRK.B", "BRKB" -> "BRK"
         "USOIL" -> "WTI"
         "SPOTBRENT", "BRENT_FUTURES" -> "OIL"
@@ -339,7 +354,7 @@ fun resolveBadgeMonogram(symbolCode: String): String {
  * Rich Vector Asset Icon Badge (100% Parity with Web `getAssetBadge` / `SYMBOL_CATALOG_BADGES`):
  * - Commodities, Energy, Metals, FX, Crypto, and Major Indices with vector paths
  * - Blue-chip Tech & Prominent Equities with custom SVG-equivalent vector paths
- * - Standardized sector-aware gradient backgrounds and border tints across all 79 catalog symbols
+ * - Standardized sector-aware gradient backgrounds and border tints across all 94 catalog symbols
  * - Guaranteed non-empty rendering (fallback to high-contrast monogram badge if no vector canvas)
  */
 @Composable
@@ -408,6 +423,21 @@ fun AssetSymbolBadge(
         upper in listOf("2222.SR", "2222SR") -> listOf(Color(0xFF4ADE80), Color(0xFF007A3D), Color(0xFF004D26))
         upper == "BABA" -> listOf(Color(0xFFFB923C), Color(0xFFFF6A00), Color(0xFFB34700))
         upper == "TM" -> listOf(Color(0xFFF87171), Color(0xFFEB0A1E), Color(0xFF7F0000))
+        upper == "LAES" -> listOf(Color(0xFF38BDF8), Color(0xFF0066FF), Color(0xFF003399))
+        upper == "ARQQ" -> listOf(Color(0xFFA78BFA), Color(0xFF7C3AED), Color(0xFF4C1D95))
+        upper == "BTQ" -> listOf(Color(0xFF22D3EE), Color(0xFF06B6D4), Color(0xFF0E7490))
+        upper == "NET" -> listOf(Color(0xFFFB923C), Color(0xFFF38020), Color(0xFFB45309))
+        upper == "ZS" -> listOf(Color(0xFF38BDF8), Color(0xFF0090DA), Color(0xFF004E89))
+        upper == "PANW" -> listOf(Color(0xFFFB7185), Color(0xFFFA582D), Color(0xFFB91C1C))
+        upper == "STX" -> listOf(Color(0xFF86EFAC), Color(0xFF6EBE49), Color(0xFF2F7D18))
+        upper == "WDC" -> listOf(Color(0xFF38BDF8), Color(0xFF0067B3), Color(0xFF00386B))
+        upper == "ABNB" -> listOf(Color(0xFFFB7185), Color(0xFFFF5A5F), Color(0xFFC81E3A))
+        upper == "DASH" -> listOf(Color(0xFFF87171), Color(0xFFFF3008), Color(0xFFB71C04))
+        upper == "HUM" -> listOf(Color(0xFF86EFAC), Color(0xFF5C9A1B), Color(0xFF34610A))
+        upper == "VEEV" -> listOf(Color(0xFFFBBF24), Color(0xFFF7941D), Color(0xFFB85D00))
+        upper == "COHR" -> listOf(Color(0xFF38BDF8), Color(0xFF0077C8), Color(0xFF00427A))
+        upper == "CIEN" -> listOf(Color(0xFFF87171), Color(0xFFE31837), Color(0xFF8E0B1F))
+        upper == "UAL" -> listOf(Color(0xFF60A5FA), Color(0xFF005DAA), Color(0xFF002D62))
         else -> listOf(Color(0xFF60A5FA), Color(0xFF2563EB), Color(0xFF1E3A8A))
     }
 
@@ -925,6 +955,21 @@ fun resolveAssetBadge(symbolCode: String): Pair<String, Color> {
         "SAP" -> "SAP" to Color(0xFF008FD3)
         "HSBC" -> "HSBC" to Color(0xFFDB0011)
         "2222.SR", "2222SR" -> "ARM" to Color(0xFF007A3D)
+        "LAES" -> "LAES" to Color(0xFF0066FF)
+        "ARQQ" -> "ARQQ" to Color(0xFF7C3AED)
+        "BTQ" -> "BTQ" to Color(0xFF06B6D4)
+        "NET" -> "NET" to Color(0xFFF38020)
+        "ZS" -> "ZS" to Color(0xFF0090DA)
+        "PANW" -> "PANW" to Color(0xFFFA582D)
+        "STX" -> "STX" to Color(0xFF6EBE49)
+        "WDC" -> "WDC" to Color(0xFF0067B3)
+        "ABNB" -> "ABNB" to Color(0xFFFF5A5F)
+        "DASH" -> "DASH" to Color(0xFFFF3008)
+        "HUM" -> "HUM" to Color(0xFF5C9A1B)
+        "VEEV" -> "VEEV" to Color(0xFFF7941D)
+        "COHR" -> "COHR" to Color(0xFF0077C8)
+        "CIEN" -> "CIEN" to Color(0xFFE31837)
+        "UAL" -> "UAL" to Color(0xFF005DAA)
         else -> resolveBadgeMonogram(upper) to Color(0xFF2962FF)
     }
 }

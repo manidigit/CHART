@@ -495,6 +495,12 @@ export async function uploadWorkspaceSync() {
       ...indicatorFlagsPayload,
       showVolume: refTab ? refTab.showVolume !== false : p.showVolume !== false,
       pivotType: String((refTab && refTab.pivotType) || p.pivotType || 'STANDARD').toUpperCase(),
+      msbZScoreThreshold: Math.max(
+        0.0,
+        Math.min(3.0, Number((refTab && refTab.msbZScoreThreshold) ?? p.msbZScoreThreshold ?? 0.5))
+      ),
+      msbShowSessions: refTab ? refTab.msbShowSessions !== false : p.msbShowSessions !== false,
+      msbShowDashboard: refTab ? refTab.msbShowDashboard !== false : p.msbShowDashboard !== false,
       pitchforkVariant: String((refTab && refTab.pitchforkVariant) || p.pitchforkVariant || 'original'),
       indicatorCustomColors: normalizedCustomColors,
       preferencesUpdatedAtMs: Number(p.preferencesUpdatedAtMs || Date.now()),
@@ -586,6 +592,13 @@ export async function uploadWorkspaceSync() {
           showCmf20: Boolean(t.showCmf20),
           showRoc12: Boolean(t.showRoc12),
           showSmcStructure: Boolean(t.showSmcStructure),
+          showMsbOb: Boolean(t.showMsbOb),
+          msbZScoreThreshold: Math.max(
+            0.0,
+            Math.min(3.0, Number(t.msbZScoreThreshold ?? p.msbZScoreThreshold ?? 0.5))
+          ),
+          msbShowSessions: t.msbShowSessions !== false,
+          msbShowDashboard: t.msbShowDashboard !== false,
           showFvg: Boolean(t.showFvg),
           showVolumeProfile: Boolean(t.showVolumeProfile),
           showPivotPoints: Boolean(t.showPivotPoints),
@@ -881,6 +894,19 @@ export async function downloadWorkspaceSync() {
             showCmf20: resolveFlag('showCmf20'),
             showRoc12: resolveFlag('showRoc12'),
             showSmcStructure: resolveFlag('showSmcStructure'),
+            showMsbOb: resolveFlag('showMsbOb'),
+            msbZScoreThreshold: Math.max(
+              0.0,
+              Math.min(3.0, Number(t.msbZScoreThreshold ?? state.chartPreferences.msbZScoreThreshold ?? 0.5))
+            ),
+            msbShowSessions:
+              t.msbShowSessions !== undefined
+                ? t.msbShowSessions !== false
+                : state.chartPreferences.msbShowSessions !== false,
+            msbShowDashboard:
+              t.msbShowDashboard !== undefined
+                ? t.msbShowDashboard !== false
+                : state.chartPreferences.msbShowDashboard !== false,
             showFvg: resolveFlag('showFvg'),
             showVolumeProfile: resolveFlag('showVolumeProfile'),
             showPivotPoints: resolveFlag('showPivotPoints'),
@@ -1162,6 +1188,7 @@ function resolveTradingViewWsSpec(symbolCode) {
       'AVGO', 'MU', 'INTC', 'MRVL', 'AMAT', 'LRCX', 'QCOM', 'SMCI', 'SNDK',
       'PLTR', 'ADBE', 'CRWD', 'CSCO', 'APP', 'NBIS', 'CRWV', 'RKLB', 'RIVN',
       'HOOD', 'MSTR', 'PYPL', 'COIN', 'COST', 'SBUX', 'ASML',
+      'LAES', 'ARQQ', 'BTQ', 'ZS', 'PANW', 'STX', 'WDC', 'ABNB', 'DASH', 'UAL',
     ].includes(clean)
   ) {
     exchange = 'NASDAQ';
@@ -1172,6 +1199,7 @@ function resolveTradingViewWsSpec(symbolCode) {
       'DELL', 'ANET', 'ORCL', 'CRM', 'GEV', 'BE', 'IONQ',
       'JPM', 'BAC', 'GS', 'V', 'MA', 'BRKB', 'WMT', 'DIS', 'MCD', 'KO',
       'LLY', 'UNH', 'PFE', 'XOM', 'CVX', 'TSM', 'BABA', 'NVO', 'TM', 'SAP', 'HSBC',
+      'NET', 'HUM', 'VEEV', 'COHR', 'CIEN',
     ].includes(clean)
   ) {
     exchange = 'NYSE';

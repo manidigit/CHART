@@ -302,6 +302,7 @@ export const PriceFormatter = {
       'WMT', 'COST', 'DIS', 'SBUX', 'MCD', 'KO',
       'LLY', 'UNH', 'PFE', 'XOM', 'CVX',
       'TSM', 'ASML', 'SSNLF', 'SKHY', 'BABA', 'NVO', 'TM', 'SAP', 'HSBC', '2222.SR', '2222SR',
+      'LAES', 'ARQQ', 'BTQ', 'NET', 'ZS', 'PANW', 'STX', 'WDC', 'ABNB', 'DASH', 'HUM', 'VEEV', 'COHR', 'CIEN', 'UAL',
     ];
     if (
       usEquities.includes(code) ||

@@ -363,6 +363,7 @@ export function renderMobileBottomSheet(activeTab, mobileSheet, i18n) {
       { key: 'showVolumeProfile', action: 'toggle-volume-profile', label: 'Vol Profile' },
       { key: 'showSrZones', action: 'toggle-sr-zones', label: 'S/R Zones' },
       { key: 'showSmcStructure', action: 'toggle-smc-structure', label: 'SMC (BOS)' },
+      { key: 'showMsbOb', action: 'toggle-msb-ob', label: 'MSB & OB (Lux)' },
       { key: 'showFvg', action: 'toggle-fvg', label: 'FVG' },
       { key: 'showCandlePatterns', action: 'toggle-candle-patterns', label: 'Patterns' },
       { key: 'showRsi14', action: 'toggle-rsi14', label: 'RSI 14' },

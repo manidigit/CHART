@@ -169,6 +169,7 @@ export function renderTopHeaderBar(activeTab, i18n) {
       (activeTab.showCmf20 ? 1 : 0) +
       (activeTab.showRoc12 ? 1 : 0) +
       (activeTab.showSmcStructure ? 1 : 0) +
+      (activeTab.showMsbOb ? 1 : 0) +
       (activeTab.showFvg ? 1 : 0) +
       (activeTab.showVolumeProfile ? 1 : 0) +
       (activeTab.showPivotPoints ? 1 : 0) +
@@ -921,6 +922,43 @@ export function renderIndicatorsModal(activeTab, i18n) {
               { key: 'smcBearChoch', color: pal.smcBearChoch, label: isFa ? 'تغییر کاراکتر نزولی' : 'Bearish CHoCH' },
               { key: 'smcEqh', color: pal.smcEqh, label: 'Equal Highs (EQH)' },
               { key: 'smcEql', color: pal.smcEql, label: 'Equal Lows (EQL)' },
+            ])}
+          </div>
+          ${renderToggleRow(
+            'msbOb',
+            pal.msbOb,
+            'MSB & OB Probability Toolkit [LuxAlgo]',
+            isFa
+              ? 'شکست ساختار با فیلتر آماری Momentum Z-Score، امتیازدهی خودکار Order Block (های‌پرابابیلیتی ≥ ۸۰٪)، داشبورد Reliability و محدوده سشن‌های لندن/نیویورک/توکیو/سیدنی'
+              : 'Momentum Z-Score filtered Market Structure Breaks, scored Order Blocks (HP-OB ≥ 80%), Reliability HUD & London/NY/Tokyo/Sydney session ranges',
+            activeTab.showMsbOb,
+            'toggle-msb-ob',
+            'HP-OB'
+          )}
+          <div class="card-subtle" style="padding: 8px 10px; margin-top: -3px; border-top: 1px dashed var(--border);">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;">
+              <span style="font-size: 11px; font-weight: 700; color: var(--text-strong);">${isFa ? 'فیلتر مومنتوم Z-Score:' : 'Momentum Z-Score Gate:'}</span>
+              <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                ${[0.5, 1.0, 1.5]
+                  .map((zv) => {
+                    const curZ = Number(activeTab.msbZScoreThreshold ?? state.chartPreferences.msbZScoreThreshold ?? 0.5);
+                    const isSel = Math.abs(curZ - zv) < 0.05;
+                    return `<button type="button" class="btn-chip ${isSel ? 'active' : ''}" data-action="set-msb-zscore" data-msb-zscore="${zv}" style="padding: 2px 8px; font-size: 10.5px;">Z ≥ ${zv.toFixed(1)}</button>`;
+                  })
+                  .join('')}
+                <button type="button" class="btn-chip ${activeTab.msbShowSessions !== false ? 'active' : ''}" data-action="toggle-msb-sessions" style="padding: 2px 8px; font-size: 10.5px;">${isFa ? 'سشن‌ها (LDN/NY/TKY/SYD)' : 'Sessions (LDN/NY/TKY/SYD)'}</button>
+                <button type="button" class="btn-chip ${activeTab.msbShowDashboard !== false ? 'active' : ''}" data-action="toggle-msb-dashboard" style="padding: 2px 8px; font-size: 10.5px;">${isFa ? 'داشبورد HUD' : 'HUD Dashboard'}</button>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 6px;">
+              ${renderColorRow('msbObBull', pal.msbObBull, isFa ? 'MSB / OB صعودی' : 'Bullish MSB / OB', 'OB↑')}
+              ${renderColorRow('msbObBear', pal.msbObBear, isFa ? 'MSB / OB نزولی' : 'Bearish MSB / OB', 'OB↓')}
+              ${renderColorRow('msbHpOb', pal.msbHpOb, isFa ? 'HP-OB (≥ ۸۰٪)' : 'High-Prob OB (≥80%)', 'HP')}
+            </div>
+            ${renderSubColorSectionDrawer([
+              { key: 'msbObBull', color: pal.msbObBull, label: isFa ? 'MSB / OB صعودی' : 'Bullish MSB / OB' },
+              { key: 'msbObBear', color: pal.msbObBear, label: isFa ? 'MSB / OB نزولی' : 'Bearish MSB / OB' },
+              { key: 'msbHpOb', color: pal.msbHpOb, label: isFa ? 'HP-OB (≥ ۸۰٪)' : 'High-Prob OB (≥80%)' },
             ])}
           </div>
           ${renderToggleRow('fvg', pal.fvg, 'Fair Value Gaps (FVG / Imbalance)', isFa ? 'باکس گپ‌های ارزش منصفانه صعودی و نزولی تسویه‌نشده' : 'Highlight unmitigated 3-candle Bullish & Bearish Fair Value Gaps', activeTab.showFvg, 'toggle-fvg', '▭FVG')}

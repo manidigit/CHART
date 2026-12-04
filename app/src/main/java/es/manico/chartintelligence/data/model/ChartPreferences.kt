@@ -143,6 +143,10 @@ data class ChartPreferences(
     val showCmf20: Boolean = false,
     val showRoc12: Boolean = false,
     val showSmcStructure: Boolean = false,
+    val showMsbOb: Boolean = false,
+    val msbZScoreThreshold: Double = 0.5,
+    val msbShowSessions: Boolean = true,
+    val msbShowDashboard: Boolean = true,
     val showFvg: Boolean = false,
     val showVolumeProfile: Boolean = false,
     val showPivotPoints: Boolean = false,
@@ -305,6 +309,10 @@ data class ChartPreferences(
     val fvgBullColor: Color get() = resolveIndicatorColor("fvgBull", Color(0xFF26A69A))
     val fvgBearColor: Color get() = resolveIndicatorColor("fvgBear", Color(0xFFEF5350))
     val killzonesColor: Color get() = resolveIndicatorColor("killzones", if (indSmcFamilyColorHex == "FFEC4899") Color(0xFF6366F1) else shiftShade(smcFamilyBaseColor, -0.16f))
+    val msbObColor: Color get() = resolveIndicatorColor("msbOb", Color(0xFF10B981))
+    val msbObBullColor: Color get() = resolveIndicatorColor("msbObBull", Color(0xFF10B981))
+    val msbObBearColor: Color get() = resolveIndicatorColor("msbObBear", Color(0xFFF43F5E))
+    val msbHpObColor: Color get() = resolveIndicatorColor("msbHpOb", Color(0xFFF59E0B))
 
     // Category 6: Synchronized Sub-Pane Oscillators & Sub-Components (Supports both Android & Web alias keys)
     val rsi14Color: Color get() = resolveIndicatorColor("rsi14", Color(0xFFA855F7))

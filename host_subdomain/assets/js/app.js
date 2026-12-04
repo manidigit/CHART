@@ -456,6 +456,9 @@ function ensureInitialTabs(forceHydrate = false) {
       tabObj[k] = Boolean(state.chartPreferences[k]);
     }
     tabObj.pivotType = String(state.chartPreferences.pivotType || 'STANDARD').toUpperCase();
+    tabObj.msbZScoreThreshold = Number(state.chartPreferences.msbZScoreThreshold ?? 0.5);
+    tabObj.msbShowSessions = state.chartPreferences.msbShowSessions !== false;
+    tabObj.msbShowDashboard = state.chartPreferences.msbShowDashboard !== false;
     state.openTabs.push(tabObj);
   });
 
@@ -506,6 +509,11 @@ function openOrFocusSymbolTab(symbolCode, requestedTf) {
     existing.pivotType = String(
       (curActive && curActive.pivotType) || existing.pivotType || state.chartPreferences.pivotType || 'STANDARD'
     ).toUpperCase();
+    existing.msbZScoreThreshold = Number(
+      (curActive && curActive.msbZScoreThreshold) ?? existing.msbZScoreThreshold ?? state.chartPreferences.msbZScoreThreshold ?? 0.5
+    );
+    existing.msbShowSessions = curActive ? curActive.msbShowSessions !== false : state.chartPreferences.msbShowSessions !== false;
+    existing.msbShowDashboard = curActive ? curActive.msbShowDashboard !== false : state.chartPreferences.msbShowDashboard !== false;
     existing.chronosHorizonBars = Number(
       (curActive && curActive.chronosHorizonBars) || existing.chronosHorizonBars || state.chartPreferences.chronosHorizonBars || 30
     );
@@ -581,6 +589,11 @@ function openOrFocusSymbolTab(symbolCode, requestedTf) {
     newTab.pivotType = String(
       (curActive && curActive.pivotType) || state.chartPreferences.pivotType || 'STANDARD'
     ).toUpperCase();
+    newTab.msbZScoreThreshold = Number(
+      (curActive && curActive.msbZScoreThreshold) ?? state.chartPreferences.msbZScoreThreshold ?? 0.5
+    );
+    newTab.msbShowSessions = curActive ? curActive.msbShowSessions !== false : state.chartPreferences.msbShowSessions !== false;
+    newTab.msbShowDashboard = curActive ? curActive.msbShowDashboard !== false : state.chartPreferences.msbShowDashboard !== false;
     newTab.chronosHorizonBars = Number(
       (curActive && curActive.chronosHorizonBars) || state.chartPreferences.chronosHorizonBars || 30
     );
@@ -722,6 +735,8 @@ function renderOhlcvOverlay(activeTab) {
   pushPill(activeTab.showIchimoku, pal.ichimoku, 'Ichimoku', 'toggle-ichimoku');
   pushPill(activeTab.showOverlayMacd, pal.overlayMacd, 'MACD Overlay', 'toggle-overlay-macd');
   pushPill(activeTab.showSmcStructure, pal.smcStructure, 'SMC (BOS)', 'toggle-smc-structure');
+  const msbZTag = Number(activeTab.msbZScoreThreshold ?? state.chartPreferences.msbZScoreThreshold ?? 0.5).toFixed(1);
+  pushPill(activeTab.showMsbOb, pal.msbOb, `MSB & OB (Z≥${msbZTag})`, 'toggle-msb-ob');
   pushPill(activeTab.showFvg, pal.fvg, 'FVG', 'toggle-fvg');
   pushPill(activeTab.showCandlePatterns, '#F59E0B', 'Patterns', 'toggle-candle-patterns');
   pushPill(activeTab.showKillzones, pal.killzones, 'Killzones', 'toggle-killzones');
@@ -3185,6 +3200,31 @@ document.addEventListener('click', async (e) => {
     activeTab.showSmcStructure = !activeTab.showSmcStructure;
     syncIndicatorsAcrossTabsAndPrefs(activeTab);
     renderApp();
+  } else if (action === 'toggle-msb-ob' && activeTab) {
+    activeTab.showMsbOb = !activeTab.showMsbOb;
+    syncIndicatorsAcrossTabsAndPrefs(activeTab);
+    renderApp();
+    redrawActiveCanvas();
+  } else if (action === 'toggle-msb-sessions' && activeTab) {
+    activeTab.msbShowSessions = activeTab.msbShowSessions === false;
+    activeTab.showMsbOb = true;
+    syncIndicatorsAcrossTabsAndPrefs(activeTab);
+    renderApp();
+    redrawActiveCanvas();
+  } else if (action === 'toggle-msb-dashboard' && activeTab) {
+    activeTab.msbShowDashboard = activeTab.msbShowDashboard === false;
+    activeTab.showMsbOb = true;
+    syncIndicatorsAcrossTabsAndPrefs(activeTab);
+    renderApp();
+    redrawActiveCanvas();
+  } else if (action === 'set-msb-zscore' && activeTab) {
+    const rawZ = Number(el.getAttribute('data-msb-zscore'));
+    const validZ = Number.isFinite(rawZ) ? Math.max(0.0, Math.min(3.0, rawZ)) : 0.5;
+    activeTab.msbZScoreThreshold = validZ;
+    activeTab.showMsbOb = true;
+    syncIndicatorsAcrossTabsAndPrefs(activeTab);
+    renderApp();
+    redrawActiveCanvas();
   } else if (action === 'toggle-fvg' && activeTab) {
     activeTab.showFvg = !activeTab.showFvg;
     syncIndicatorsAcrossTabsAndPrefs(activeTab);
@@ -5046,6 +5086,7 @@ async function handleChartSnapshot() {
       if (activeTab.showIchimoku) activePills.push({ label: 'Ichimoku', color: pal.ichimoku });
       if (activeTab.showOverlayMacd) activePills.push({ label: 'MACD Ovr', color: pal.overlayMacd });
       if (activeTab.showSmcStructure) activePills.push({ label: 'SMC (BOS)', color: pal.smcStructure });
+      if (activeTab.showMsbOb) activePills.push({ label: 'MSB & OB', color: pal.msbOb });
       if (activeTab.showFvg) activePills.push({ label: 'FVG', color: pal.fvg });
       if (activeTab.showCandlePatterns) activePills.push({ label: 'Patterns', color: '#F59E0B' });
       if (activeTab.showKillzones) activePills.push({ label: 'Killzones', color: pal.killzones });

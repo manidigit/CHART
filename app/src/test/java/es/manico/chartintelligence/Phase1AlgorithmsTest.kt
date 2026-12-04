@@ -394,15 +394,22 @@ class Phase1AlgorithmsTest {
         assertEquals("EOD Historical", stooq.resolvePriceBasis("SPOTBRENT"))
 
         val stooqSpec = catalog.first { it.providerId == stooq }
-        assertEquals(79, stooqSpec.supportedSymbols.size)
+        assertEquals(94, stooqSpec.supportedSymbols.size)
+        assertEquals(94, stooqSpec.supportedSymbols.map { it.symbolCode }.toSet().size)
 
         val tvSpec = catalog.first { it.providerId == es.manico.chartintelligence.data.model.ProviderId.TVDATAFEED }
-        assertEquals(79, tvSpec.supportedSymbols.size)
+        assertEquals(94, tvSpec.supportedSymbols.size)
+        assertEquals(94, tvSpec.supportedSymbols.map { it.symbolCode }.toSet().size)
         assertTrue(es.manico.chartintelligence.data.model.ProviderId.TVDATAFEED.isEnabled)
         assertFalse(stooq.isEnabled)
         assertTrue(tvSpec.supportedSymbols.any { it.symbolCode == "AVGO" && it.providerTicker == "NASDAQ:AVGO" })
         assertTrue(tvSpec.supportedSymbols.any { it.symbolCode == "BRK.B" && it.providerTicker == "NYSE:BRK.B" })
         assertTrue(tvSpec.supportedSymbols.any { it.symbolCode == "2222.SR" && it.providerTicker == "TADAWUL:2222" })
+        assertTrue(tvSpec.supportedSymbols.any { it.symbolCode == "LAES" && it.providerTicker == "NASDAQ:LAES" })
+        assertTrue(tvSpec.supportedSymbols.any { it.symbolCode == "NET" && it.providerTicker == "NYSE:NET" })
+        assertTrue(tvSpec.supportedSymbols.any { it.symbolCode == "PANW" && it.providerTicker == "NASDAQ:PANW" })
+        assertTrue(tvSpec.supportedSymbols.any { it.symbolCode == "COHR" && it.providerTicker == "NYSE:COHR" })
+        assertTrue(tvSpec.supportedSymbols.any { it.symbolCode == "UAL" && it.providerTicker == "NASDAQ:UAL" })
 
         val biquoteSpec = catalog.first { it.providerId == biquote }
         val biquoteCodes = biquoteSpec.supportedSymbols.map { it.symbolCode }
@@ -410,10 +417,12 @@ class Phase1AlgorithmsTest {
 
         val yahooSpec = catalog.first { it.providerId == es.manico.chartintelligence.data.model.ProviderId.YAHOO_FINANCE }
         val yahooCodes = yahooSpec.supportedSymbols.map { it.symbolCode }
+        assertEquals(94, yahooSpec.supportedSymbols.size)
         assertTrue(yahooCodes.containsAll(listOf(
             "SPOTBRENT", "ETHUSD", "BTCUSD", "XAGUSD", "XAUUSD", "SPX500USD", "NDQ", "EURUSD", "USOIL",
             "NVDA", "AMZN", "TSLA", "AAPL", "GOOGL", "MSFT", "META", "NFLX", "AMD", "UBER", "NKE", "IBM", "SAN",
-            "AVGO", "PLTR", "TSM", "2222.SR"
+            "AVGO", "PLTR", "TSM", "2222.SR",
+            "LAES", "ARQQ", "BTQ", "NET", "ZS", "PANW", "STX", "WDC", "ABNB", "DASH", "HUM", "VEEV", "COHR", "CIEN", "UAL"
         )))
     }
 

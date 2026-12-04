@@ -199,6 +199,10 @@ export const DEFAULT_PREFS = {
   showCmf20: false,
   showRoc12: false,
   showSmcStructure: false,
+  showMsbOb: false,
+  msbZScoreThreshold: 0.5,
+  msbShowSessions: true,
+  msbShowDashboard: true,
   showFvg: false,
   showVolumeProfile: false,
   showPivotPoints: false,
@@ -287,6 +291,10 @@ export const DEFAULT_INDICATOR_COLORS = {
   fvgBull: '#26A69A', // Bullish FVG (Teal Green)
   fvgBear: '#EF5350', // Bearish FVG (Red)
   killzones: '#6366F1', // Indigo
+  msbOb: '#10B981', // MSB & OB Probability Toolkit (Emerald)
+  msbObBull: '#10B981', // Bullish MSB & Order Block
+  msbObBear: '#F43F5E', // Bearish MSB & Order Block
+  msbHpOb: '#F59E0B', // High-Probability OB (>=80% Gold Accent)
 
   // Synchronized Sub-Pane Oscillators & Multi-Element Components
   rsi14: '#A855F7', // Purple
@@ -413,6 +421,21 @@ export const PROVIDER_METHODS_CATALOG = [
       { symbolCode: 'SAP', providerTicker: 'NYSE:SAP', titleFa: 'سهام اس‌آی‌پی (SAP)', titleEn: 'SAP SE', category: 'STOCKS', decimals: 2 },
       { symbolCode: 'HSBC', providerTicker: 'NYSE:HSBC', titleFa: 'سهام اچ‌اس‌بی‌سی (HSBC)', titleEn: 'HSBC Holdings plc', category: 'STOCKS', decimals: 2 },
       { symbolCode: '2222.SR', providerTicker: 'TADAWUL:2222', titleFa: 'سهام سعودی آرامکو (2222.SR)', titleEn: 'Saudi Aramco (2222.SR)', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'LAES', providerTicker: 'NASDAQ:LAES', titleFa: 'سهام سیل‌اس‌کیو (LAES)', titleEn: 'SEALSQ Corp', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ARQQ', providerTicker: 'NASDAQ:ARQQ', titleFa: 'سهام آرکیت کوانتوم (ARQQ)', titleEn: 'Arqit Quantum Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'BTQ', providerTicker: 'NASDAQ:BTQ', titleFa: 'سهام بی‌تی‌کیو تکنولوژیز (BTQ)', titleEn: 'BTQ Technologies Corp.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'NET', providerTicker: 'NYSE:NET', titleFa: 'سهام کلادفلر (NET)', titleEn: 'Cloudflare, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ZS', providerTicker: 'NASDAQ:ZS', titleFa: 'سهام زی‌اسکیلر (ZS)', titleEn: 'Zscaler, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'PANW', providerTicker: 'NASDAQ:PANW', titleFa: 'سهام پالو آلتو نتورکس (PANW)', titleEn: 'Palo Alto Networks, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'STX', providerTicker: 'NASDAQ:STX', titleFa: 'سهام سی‌گیت (STX)', titleEn: 'Seagate Technology Holdings', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'WDC', providerTicker: 'NASDAQ:WDC', titleFa: 'سهام وسترن دیجیتال (WDC)', titleEn: 'Western Digital Corporation', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ABNB', providerTicker: 'NASDAQ:ABNB', titleFa: 'سهام ایربی‌ان‌بی (ABNB)', titleEn: 'Airbnb, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'DASH', providerTicker: 'NASDAQ:DASH', titleFa: 'سهام دوردش (DASH)', titleEn: 'DoorDash, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'HUM', providerTicker: 'NYSE:HUM', titleFa: 'سهام هیومانا (HUM)', titleEn: 'Humana Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'VEEV', providerTicker: 'NYSE:VEEV', titleFa: 'سهام ویوا سیستمز (VEEV)', titleEn: 'Veeva Systems Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'COHR', providerTicker: 'NYSE:COHR', titleFa: 'سهام کوهرنت (COHR)', titleEn: 'Coherent Corp.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'CIEN', providerTicker: 'NYSE:CIEN', titleFa: 'سهام سینا (CIEN)', titleEn: 'Ciena Corporation', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'UAL', providerTicker: 'NASDAQ:UAL', titleFa: 'سهام یونایتد ایرلاینز (UAL)', titleEn: 'United Airlines Holdings', category: 'STOCKS', decimals: 2 },
     ],
   },
   {
@@ -529,6 +552,21 @@ export const PROVIDER_METHODS_CATALOG = [
       { symbolCode: 'SAP', providerTicker: 'SAP', titleFa: 'سهام اس‌آی‌پی (SAP)', titleEn: 'SAP SE', category: 'STOCKS', decimals: 2 },
       { symbolCode: 'HSBC', providerTicker: 'HSBC', titleFa: 'سهام اچ‌اس‌بی‌سی (HSBC)', titleEn: 'HSBC Holdings plc', category: 'STOCKS', decimals: 2 },
       { symbolCode: '2222.SR', providerTicker: '2222.SR', titleFa: 'سهام سعودی آرامکو (2222.SR)', titleEn: 'Saudi Aramco (2222.SR)', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'LAES', providerTicker: 'LAES', titleFa: 'سهام سیل‌اس‌کیو (LAES)', titleEn: 'SEALSQ Corp', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ARQQ', providerTicker: 'ARQQ', titleFa: 'سهام آرکیت کوانتوم (ARQQ)', titleEn: 'Arqit Quantum Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'BTQ', providerTicker: 'BTQ', titleFa: 'سهام بی‌تی‌کیو تکنولوژیز (BTQ)', titleEn: 'BTQ Technologies Corp.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'NET', providerTicker: 'NET', titleFa: 'سهام کلادفلر (NET)', titleEn: 'Cloudflare, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ZS', providerTicker: 'ZS', titleFa: 'سهام زی‌اسکیلر (ZS)', titleEn: 'Zscaler, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'PANW', providerTicker: 'PANW', titleFa: 'سهام پالو آلتو نتورکس (PANW)', titleEn: 'Palo Alto Networks, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'STX', providerTicker: 'STX', titleFa: 'سهام سی‌گیت (STX)', titleEn: 'Seagate Technology Holdings', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'WDC', providerTicker: 'WDC', titleFa: 'سهام وسترن دیجیتال (WDC)', titleEn: 'Western Digital Corporation', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ABNB', providerTicker: 'ABNB', titleFa: 'سهام ایربی‌ان‌بی (ABNB)', titleEn: 'Airbnb, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'DASH', providerTicker: 'DASH', titleFa: 'سهام دوردش (DASH)', titleEn: 'DoorDash, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'HUM', providerTicker: 'HUM', titleFa: 'سهام هیومانا (HUM)', titleEn: 'Humana Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'VEEV', providerTicker: 'VEEV', titleFa: 'سهام ویوا سیستمز (VEEV)', titleEn: 'Veeva Systems Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'COHR', providerTicker: 'COHR', titleFa: 'سهام کوهرنت (COHR)', titleEn: 'Coherent Corp.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'CIEN', providerTicker: 'CIEN', titleFa: 'سهام سینا (CIEN)', titleEn: 'Ciena Corporation', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'UAL', providerTicker: 'UAL', titleFa: 'سهام یونایتد ایرلاینز (UAL)', titleEn: 'United Airlines Holdings', category: 'STOCKS', decimals: 2 },
     ],
   },
   {
@@ -642,6 +680,21 @@ export const PROVIDER_METHODS_CATALOG = [
       { symbolCode: 'SAP', providerTicker: 'SAP', titleFa: 'سهام اس‌آی‌پی (SAP)', titleEn: 'SAP SE', category: 'STOCKS', decimals: 2 },
       { symbolCode: 'HSBC', providerTicker: 'HSBC', titleFa: 'سهام اچ‌اس‌بی‌سی (HSBC)', titleEn: 'HSBC Holdings plc', category: 'STOCKS', decimals: 2 },
       { symbolCode: '2222.SR', providerTicker: '2222.SR', titleFa: 'سهام سعودی آرامکو (2222.SR)', titleEn: 'Saudi Aramco (2222.SR)', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'LAES', providerTicker: 'LAES', titleFa: 'سهام سیل‌اس‌کیو (LAES)', titleEn: 'SEALSQ Corp', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ARQQ', providerTicker: 'ARQQ', titleFa: 'سهام آرکیت کوانتوم (ARQQ)', titleEn: 'Arqit Quantum Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'BTQ', providerTicker: 'BTQ', titleFa: 'سهام بی‌تی‌کیو تکنولوژیز (BTQ)', titleEn: 'BTQ Technologies Corp.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'NET', providerTicker: 'NET', titleFa: 'سهام کلادفلر (NET)', titleEn: 'Cloudflare, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ZS', providerTicker: 'ZS', titleFa: 'سهام زی‌اسکیلر (ZS)', titleEn: 'Zscaler, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'PANW', providerTicker: 'PANW', titleFa: 'سهام پالو آلتو نتورکس (PANW)', titleEn: 'Palo Alto Networks, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'STX', providerTicker: 'STX', titleFa: 'سهام سی‌گیت (STX)', titleEn: 'Seagate Technology Holdings', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'WDC', providerTicker: 'WDC', titleFa: 'سهام وسترن دیجیتال (WDC)', titleEn: 'Western Digital Corporation', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'ABNB', providerTicker: 'ABNB', titleFa: 'سهام ایربی‌ان‌بی (ABNB)', titleEn: 'Airbnb, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'DASH', providerTicker: 'DASH', titleFa: 'سهام دوردش (DASH)', titleEn: 'DoorDash, Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'HUM', providerTicker: 'HUM', titleFa: 'سهام هیومانا (HUM)', titleEn: 'Humana Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'VEEV', providerTicker: 'VEEV', titleFa: 'سهام ویوا سیستمز (VEEV)', titleEn: 'Veeva Systems Inc.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'COHR', providerTicker: 'COHR', titleFa: 'سهام کوهرنت (COHR)', titleEn: 'Coherent Corp.', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'CIEN', providerTicker: 'CIEN', titleFa: 'سهام سینا (CIEN)', titleEn: 'Ciena Corporation', category: 'STOCKS', decimals: 2 },
+      { symbolCode: 'UAL', providerTicker: 'UAL', titleFa: 'سهام یونایتد ایرلاینز (UAL)', titleEn: 'United Airlines Holdings', category: 'STOCKS', decimals: 2 },
     ],
   },
   {
@@ -789,7 +842,7 @@ const DEFAULT_SYMBOLS = [
   createDefaultSymbolEntry('IBM', 2, 'tvdatafeed', ['tvdatafeed', 'yahoo_finance', 'twelve_data']),
   // 22. SAN — Banco Santander, S.A.
   createDefaultSymbolEntry('SAN', 2, 'tvdatafeed', ['tvdatafeed', 'yahoo_finance', 'twelve_data']),
-  // 23–79. Expanded Global Equities & Tech Giants (Settings Catalog only; inWatchlist = false)
+  // 23–94. Expanded Global Equities & Tech Giants (Settings Catalog only; inWatchlist = false)
   ...[
     'AVGO', 'MU', 'INTC', 'MRVL', 'AMAT', 'LRCX', 'QCOM', 'SMCI', 'DELL', 'SNDK', 'ANET',
     'PLTR', 'ORCL', 'CRM', 'ADBE', 'CRWD', 'CSCO', 'APP', 'NBIS', 'CRWV',
@@ -798,6 +851,7 @@ const DEFAULT_SYMBOLS = [
     'WMT', 'COST', 'DIS', 'SBUX', 'MCD', 'KO',
     'LLY', 'UNH', 'PFE', 'XOM', 'CVX',
     'TSM', 'ASML', 'SSNLF', 'SKHY', 'BABA', 'NVO', 'TM', 'SAP', 'HSBC', '2222.SR',
+    'LAES', 'ARQQ', 'BTQ', 'NET', 'ZS', 'PANW', 'STX', 'WDC', 'ABNB', 'DASH', 'HUM', 'VEEV', 'COHR', 'CIEN', 'UAL',
   ].map((sym) => createDefaultSymbolEntry(sym, 2, 'tvdatafeed', ['tvdatafeed', 'yahoo_finance', 'twelve_data'], false)),
 ];
 
@@ -1635,6 +1689,9 @@ export const INDICATOR_FLAG_KEYS = [
   'showCmf20',
   'showRoc12',
   'showSmcStructure',
+  'showMsbOb',
+  'msbShowSessions',
+  'msbShowDashboard',
   'showFvg',
   'showVolumeProfile',
   'showPivotPoints',
@@ -1680,6 +1737,13 @@ export function syncIndicatorsAcrossTabsAndPrefs(sourceTab, skipSave = false) {
     state.chartPreferences.pivotType = validPt;
     for (const tab of state.openTabs) {
       tab.pivotType = validPt;
+    }
+  }
+  if (sourceTab.msbZScoreThreshold !== undefined) {
+    const zt = Math.max(0.0, Math.min(3.0, Number(sourceTab.msbZScoreThreshold) || 0.5));
+    state.chartPreferences.msbZScoreThreshold = zt;
+    for (const tab of state.openTabs) {
+      tab.msbZScoreThreshold = zt;
     }
   }
   if (sourceTab.chronosHorizonBars !== undefined) {
@@ -1815,6 +1879,10 @@ export function getIndicatorColorPalette(prefs = state.chartPreferences) {
     fvgBull: getColor('fvgBull'),
     fvgBear: getColor('fvgBear'),
     killzones: getColor('killzones'),
+    msbOb: getColor('msbOb'),
+    msbObBull: getColor('msbObBull'),
+    msbObBear: getColor('msbObBear'),
+    msbHpOb: getColor('msbHpOb'),
 
     // Category 6: Sub-Pane Oscillators
     rsi14: getColor('rsi14'),
@@ -1953,6 +2021,13 @@ export function saveOpenTabsToStorage(skipCloudSync = false) {
     showCmf20: Boolean(t.showCmf20),
     showRoc12: Boolean(t.showRoc12),
     showSmcStructure: Boolean(t.showSmcStructure),
+    showMsbOb: Boolean(t.showMsbOb),
+    msbZScoreThreshold: Math.max(
+      0.0,
+      Math.min(3.0, Number(t.msbZScoreThreshold ?? state.chartPreferences.msbZScoreThreshold ?? 0.5))
+    ),
+    msbShowSessions: t.msbShowSessions !== false,
+    msbShowDashboard: t.msbShowDashboard !== false,
     showFvg: Boolean(t.showFvg),
     showVolumeProfile: Boolean(t.showVolumeProfile),
     showPivotPoints: Boolean(t.showPivotPoints),

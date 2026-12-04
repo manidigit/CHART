@@ -1228,5 +1228,153 @@ class Phase2AlgorithmsTest {
         assertEquals("INSUFFICIENT_DATA", tiny.status)
         assertEquals(0, tiny.metrics.totalTrades)
     }
+
+    @Test
+    fun msbObToolkit_zScoreMsbs_hpObScoring_sessions_andCloudSyncRoundTrip() {
+        val m15Ms = 15L * 60_000L
+        val startUtc = Instant.parse("2026-11-04T00:00:00Z").toEpochMilli()
+        val bars = (0 until 110).map { i ->
+            val ts = startUtc + i * m15Ms
+            var o = 100.0
+            var h = 100.6
+            var l = 99.4
+            var c = 100.1
+            var v = 100.0
+
+            when {
+                i < 18 -> {
+                    val base = 100.0 + kotlin.math.sin(i * 0.45) * 0.8
+                    o = base
+                    c = base + if (i % 2 == 0) 0.25 else -0.2
+                    h = maxOf(o, c) + 0.35
+                    l = minOf(o, c) - 0.35
+                }
+                i == 18 -> {
+                    o = 101.6; c = 102.4; h = 103.2; l = 101.4; v = 120.0
+                }
+                i <= 28 -> {
+                    val stepDown = (i - 18) * 0.15
+                    o = 102.1 - stepDown
+                    c = o - 0.12
+                    h = o + 0.22
+                    l = c - 0.22
+                }
+                i == 29 -> {
+                    o = 101.4; c = 100.6; h = 101.6; l = 100.4; v = 130.0
+                }
+                i == 30 -> {
+                    o = 100.7; l = 100.6; h = 106.2; c = 106.0; v = 480.0
+                }
+                i == 34 -> {
+                    o = 102.5; h = 102.6; l = 101.1; c = 102.1; v = 140.0
+                }
+                i == 52 -> {
+                    o = 102.2; c = 101.6; h = 102.4; l = 101.2; v = 120.0
+                }
+                i in 31..64 -> {
+                    val drift = 104.5 - kotlin.math.abs(i - 52) * 0.12
+                    o = maxOf(102.0, drift)
+                    c = o + if (i % 2 == 0) 0.2 else -0.18
+                    h = maxOf(o, c) + 0.3
+                    l = maxOf(101.8, minOf(o, c) - 0.25)
+                }
+                i == 65 -> {
+                    o = 101.5; c = 102.2; h = 102.4; l = 101.4; v = 110.0
+                }
+                i == 66 -> {
+                    o = 102.1; h = 102.2; l = 95.8; c = 96.0; v = 520.0
+                }
+                else -> {
+                    val tailBase = 96.4 + kotlin.math.sin(i * 0.35) * 0.6
+                    o = tailBase
+                    c = tailBase + if (i % 2 == 0) 0.18 else -0.15
+                    h = maxOf(o, c) + 0.3
+                    l = minOf(o, c) - 0.3
+                }
+            }
+            makeBar(ts, "M15", o, h, l, c, v)
+        }
+
+        val res = Phase2IndicatorsAlgorithm.computeMsbObToolkit(
+            candles = bars,
+            pivotLookback = 7,
+            zScoreWindow = 50,
+            zScoreThreshold = 0.5,
+            hpThreshold = 80,
+            timeframe = "M15"
+        )
+
+        assertTrue("Must detect both Bullish and Bearish MSBs", res.msbs.size >= 2)
+        val bullMsb = res.msbs.firstOrNull { it.direction == 1 && it.breakIndex == 30 }
+        val bearMsb = res.msbs.firstOrNull { it.direction == -1 && it.breakIndex == 66 }
+        assertNotNull(bullMsb)
+        assertNotNull(bearMsb)
+        assertTrue(bullMsb!!.zScore >= 1.5)
+        assertTrue(bearMsb!!.zScore <= -1.5)
+
+        val bullOb = res.orderBlocks.firstOrNull { it.direction == 1 && it.breakIndex == 30 }
+        assertNotNull(bullOb)
+        assertEquals(29, bullOb!!.startIndex)
+        assertEquals((bullOb.top + bullOb.bottom) / 2.0, bullOb.mid, 1e-6)
+        assertTrue("Expected HP-OB >= 80, got ${bullOb.score}", bullOb.score >= 80)
+        assertTrue(bullOb.isHighProb)
+        assertTrue(bullOb.tested)
+        assertTrue(bullOb.respected)
+
+        val resStrict = Phase2IndicatorsAlgorithm.computeMsbObToolkit(
+            candles = bars,
+            zScoreThreshold = 3.0,
+            timeframe = "M15"
+        )
+        assertTrue(resStrict.msbs.size <= res.msbs.size)
+
+        // All 4 UTC intraday sessions present on M15, empty on D1
+        val sessionKeys = res.sessions.map { it.session }.toSet()
+        assertTrue(sessionKeys.containsAll(setOf("SYDNEY", "TOKYO", "LONDON", "NEW_YORK")))
+        val resD1 = Phase2IndicatorsAlgorithm.computeMsbObToolkit(bars, timeframe = "D1")
+        assertTrue(resD1.sessions.isEmpty())
+
+        // TechnicalAnalysisCore bundle & WorkspaceRepository cloud sync round-trip
+        val tab = ChartTabState(
+            tabId = "XAUUSD_tvdatafeed",
+            chartId = "XAUUSD_M15",
+            symbolCode = "XAUUSD",
+            decimals = 2,
+            provider = ProviderId.TVDATAFEED,
+            timeframe = "M15",
+            candles = bars,
+            showMsbOb = true,
+            msbZScoreThreshold = 1.0,
+            msbShowSessions = false,
+            msbShowDashboard = true
+        )
+        val bundle = TechnicalAnalysisCore.computeChartBundle(tab, ChartPreferences())
+        assertNotNull(bundle.msbObToolkit)
+        assertEquals(1.0, bundle.msbObToolkit!!.dashboard.zScoreThreshold, 1e-6)
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = WorkspaceRepository(context)
+        val prefs = repo.loadChartPreferences().copy(
+            showMsbOb = true,
+            msbZScoreThreshold = 1.5,
+            msbShowSessions = false,
+            msbShowDashboard = true
+        )
+        val wsJson = repo.buildWorkspaceJson(repo.loadSymbolCatalog(), prefs, emptyMap(), listOf(tab))
+        repo.saveChartPreferences(ChartPreferences())
+        assertTrue(repo.applyCloudWorkspaceToLocal(wsJson))
+        val hydratedPrefs = repo.loadChartPreferences()
+        assertTrue(hydratedPrefs.showMsbOb)
+        assertEquals(1.0, hydratedPrefs.msbZScoreThreshold, 1e-6)
+        assertFalse(hydratedPrefs.msbShowSessions)
+        assertTrue(hydratedPrefs.msbShowDashboard)
+
+        val hydratedTab = repo.loadSavedOpenTabs().first()
+        assertTrue(hydratedTab.showMsbOb)
+        assertEquals(1.0, hydratedTab.msbZScoreThreshold, 1e-6)
+        assertFalse(hydratedTab.msbShowSessions)
+        assertTrue(hydratedTab.msbShowDashboard)
+    }
 }
+
 

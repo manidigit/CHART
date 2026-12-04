@@ -1,12 +1,17 @@
 package es.manico.chartintelligence.ui.components
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import es.manico.chartintelligence.algorithms.AdxDmiPoint
 import es.manico.chartintelligence.algorithms.BandPoint
 import es.manico.chartintelligence.algorithms.IchimokuResult
@@ -383,6 +388,241 @@ object Phase2IndicatorRenderer {
             val zeroY = toY(0.0)
             scope.drawLine(gridColor, Offset(0f, zeroY), Offset(canvasW, zeroY), strokeWidth = 1f, pathEffect = dashEffect)
             drawSimpleLine(visibleRoc, preferences.roc12Color, ::toY, 1.7f)
+        }
+    }
+
+    /**
+     * Renders Market Structure Break & OB Probability Toolkit [LuxAlgo]:
+     * (a) Intraday UTC Session Range boxes (Sydney, Tokyo, London, New York)
+     * (b) Scored Order Blocks with distinct High-Probability OB (>=80%) styling & 50% midpoint
+     * (c) Momentum Z-Score gated MSB lines and confirmation badges
+     */
+    fun drawMsbObToolkitOverlay(
+        scope: DrawScope,
+        result: Phase2IndicatorsAlgorithm.MsbObToolkitResult,
+        startIndex: Int,
+        endIndexExclusive: Int,
+        visibleCount: Int,
+        slotW: Float,
+        canvasW: Float,
+        pricePaneH: Float,
+        priceToY: (Double) -> Float,
+        showSessions: Boolean,
+        isDarkTheme: Boolean,
+        preferences: ChartPreferences
+    ) {
+        if (visibleCount <= 0) return
+        val bullCol = preferences.msbObBullColor
+        val bearCol = preferences.msbObBearColor
+        val hpCol = preferences.msbHpObColor
+        val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
+        val midDash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+
+        data class BadgeRect(val x: Float, val y: Float, val w: Float, val h: Float)
+        val placedBadges = mutableListOf<BadgeRect>()
+        fun reserveBadge(bx: Float, by: Float, bw: Float, bh: Float): Boolean {
+            for (prev in placedBadges) {
+                val ox = !(bx + bw + 4f < prev.x || prev.x + prev.w + 4f < bx)
+                val oy = !(by + bh + 3f < prev.y || prev.y + prev.h + 3f < by)
+                if (ox && oy) return false
+            }
+            placedBadges.add(BadgeRect(bx, by, bw, bh))
+            return true
+        }
+
+        val density = scope.density
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 8.5f * density
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        val pillBgColor = if (isDarkTheme) Color(0xE60F1420) else Color(0xF0FFFFFF)
+
+        with(scope) {
+            // (a) Intraday Trading Session Ranges (Sydney, Tokyo, London, New York)
+            if (showSessions) {
+                for (sBox in result.sessions) {
+                    if (sBox.endIndex < startIndex || sBox.startIndex >= endIndexExclusive) continue
+                    val localStart = (sBox.startIndex - startIndex).coerceIn(0, visibleCount - 1)
+                    val localEnd = (sBox.endIndex - startIndex).coerceIn(0, visibleCount - 1)
+                    val x1 = (localStart + 0.05f) * slotW
+                    val x2 = max(x1 + slotW, (localEnd + 0.95f) * slotW)
+                    val yTop = priceToY(sBox.high)
+                    val yBot = priceToY(sBox.low)
+                    val topY = min(yTop, yBot)
+                    val boxH = max(4f, abs(yBot - yTop))
+
+                    val (sCol, sTag) = when (sBox.session) {
+                        "SYDNEY" -> Color(0xFF06B6D4) to "SYD"
+                        "TOKYO" -> Color(0xFFA855F7) to "TKY"
+                        "LONDON" -> Color(0xFF3B82F6) to "LDN"
+                        "NEW_YORK" -> Color(0xFFF59E0B) to "NY"
+                        else -> Color(0xFF64748B) to sBox.label
+                    }
+                    drawRect(
+                        color = sCol.copy(alpha = if (isDarkTheme) 0.055f else 0.065f),
+                        topLeft = Offset(x1, topY),
+                        size = Size(x2 - x1, boxH)
+                    )
+                    drawRect(
+                        color = sCol.copy(alpha = 0.45f),
+                        topLeft = Offset(x1, topY),
+                        size = Size(x2 - x1, boxH),
+                        style = Stroke(width = 1.2f, pathEffect = dash)
+                    )
+                    if (x2 - x1 >= 26f * density) {
+                        val tw = textPaint.measureText(sTag)
+                        val bw = tw + 8f * density
+                        val bh = 12f * density
+                        val bx = x1 + 3f * density
+                        val by = topY - bh - 2f
+                        if (by >= 4f && reserveBadge(bx, by, bw, bh)) {
+                            drawRect(color = pillBgColor, topLeft = Offset(bx, by), size = Size(bw, bh))
+                            textPaint.color = sCol.toArgb()
+                            drawContext.canvas.nativeCanvas.drawText(sTag, bx + 4f * density, by + bh - 3f * density, textPaint)
+                        }
+                    }
+                }
+            }
+
+            // (b) Scored Order Blocks (OB vs High-Probability HP-OB >= 80%)
+            for (ob in result.orderBlocks) {
+                if (ob.endIndex < startIndex || ob.startIndex >= endIndexExclusive) continue
+                val localStart = (ob.startIndex - startIndex).coerceIn(0, visibleCount - 1)
+                val localEnd = (ob.endIndex - startIndex).coerceIn(0, visibleCount - 1)
+                val x1 = (localStart + 0.1f) * slotW
+                val x2 = if (ob.isMitigated) {
+                    max(x1 + slotW, (localEnd + 0.9f) * slotW)
+                } else {
+                    max(x1 + slotW * 2f, canvasW - 2f)
+                }
+                val yTop = priceToY(ob.top)
+                val yBot = priceToY(ob.bottom)
+                val yMid = priceToY(ob.mid)
+                val topY = min(yTop, yBot)
+                val boxH = max(5f, abs(yBot - yTop))
+                val baseCol = if (ob.direction == 1) bullCol else bearCol
+                val isHp = ob.isHighProb
+                val isMit = ob.isMitigated
+
+                if (isHp) {
+                    val brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            baseCol.copy(alpha = if (isMit) 0.11f else 0.27f),
+                            hpCol.copy(alpha = if (isMit) 0.05f else 0.14f)
+                        ),
+                        startX = x1,
+                        endX = x2
+                    )
+                    drawRect(brush = brush, topLeft = Offset(x1, topY), size = Size(x2 - x1, boxH))
+                    drawRect(
+                        color = hpCol.copy(alpha = if (isMit) 0.35f else 0.92f),
+                        topLeft = Offset(x1, topY),
+                        size = Size(x2 - x1, boxH),
+                        style = Stroke(width = if (isMit) 1.2f else 2.2f, pathEffect = if (isMit) dash else null)
+                    )
+                    // Directional left accent strip
+                    drawRect(
+                        color = baseCol.copy(alpha = if (isMit) 0.45f else 0.95f),
+                        topLeft = Offset(x1, topY),
+                        size = Size(min(4.5f * density, max(2.5f * density, x2 - x1)), boxH)
+                    )
+                } else {
+                    drawRect(
+                        color = baseCol.copy(alpha = if (isMit) 0.055f else 0.13f),
+                        topLeft = Offset(x1, topY),
+                        size = Size(x2 - x1, boxH)
+                    )
+                    drawRect(
+                        color = baseCol.copy(alpha = if (isMit) 0.24f else 0.56f),
+                        topLeft = Offset(x1, topY),
+                        size = Size(x2 - x1, boxH),
+                        style = Stroke(width = 1.2f, pathEffect = if (isMit) midDash else null)
+                    )
+                }
+
+                // 50% Midpoint Line
+                if (boxH >= 8f) {
+                    drawLine(
+                        color = (if (isHp) hpCol else baseCol).copy(alpha = if (isMit) 0.25f else 0.65f),
+                        start = Offset(x1, yMid),
+                        end = Offset(x2, yMid),
+                        strokeWidth = 1.1f,
+                        pathEffect = midDash
+                    )
+                }
+
+                // Score badge
+                val labelText = if (isHp) {
+                    "★ HP-OB ${ob.score}%${if (isMit) "·M" else ""}"
+                } else {
+                    "OB ${ob.score}%${if (isMit) "·M" else ""}"
+                }
+                val tw = textPaint.measureText(labelText)
+                val bw = tw + 8f * density
+                val bh = 13f * density
+                val bx = min(canvasW - bw - 4f, max(x1 + 5f * density, x2 - bw - 4f))
+                val by = (if (boxH >= bh + 2f) topY + (boxH - bh) / 2f else topY - bh - 2f)
+                    .coerceIn(4f, max(4f, pricePaneH - bh - 4f))
+                if (x2 - x1 >= 34f * density && reserveBadge(bx, by, bw, bh)) {
+                    drawRect(color = pillBgColor, topLeft = Offset(bx, by), size = Size(bw, bh))
+                    drawRect(
+                        color = (if (isHp) hpCol else baseCol).copy(alpha = if (isMit) 0.35f else 0.85f),
+                        topLeft = Offset(bx, by),
+                        size = Size(bw, bh),
+                        style = Stroke(width = 1.1f)
+                    )
+                    textPaint.color = (if (isHp) hpCol else baseCol).toArgb()
+                    drawContext.canvas.nativeCanvas.drawText(labelText, bx + 4f * density, by + bh - 3.2f * density, textPaint)
+                }
+            }
+
+            // (c) Momentum Z-Score Validated Market Structure Breaks (MSB)
+            for (msb in result.msbs) {
+                if (msb.breakIndex < startIndex || msb.pivotIndex >= endIndexExclusive) continue
+                val localStart = (msb.pivotIndex - startIndex).coerceIn(0, visibleCount - 1)
+                val localBreak = (msb.breakIndex - startIndex).coerceIn(0, visibleCount - 1)
+                val x1 = (localStart + 0.5f) * slotW
+                val x2 = (localBreak + 0.5f) * slotW
+                val y = priceToY(msb.price)
+                val col = if (msb.direction == 1) bullCol else bearCol
+
+                drawLine(
+                    color = col,
+                    start = Offset(x1, y),
+                    end = Offset(x2, y),
+                    strokeWidth = 2.0f,
+                    pathEffect = dash
+                )
+                drawCircle(color = col, radius = 3.8f, center = Offset(x2, y))
+
+                val sign = if (msb.zScore >= 0.0) "+" else ""
+                val tag = String.format(
+                    java.util.Locale.US,
+                    "%s Z%s%.1f",
+                    if (msb.direction == 1) "MSB↑" else "MSB↓",
+                    sign,
+                    msb.zScore
+                )
+                val tw = textPaint.measureText(tag)
+                val bw = tw + 8f * density
+                val bh = 12.5f * density
+                val bx = ((x1 + x2) / 2f - bw / 2f).coerceIn(4f, max(4f, canvasW - bw - 4f))
+                var by = if (msb.direction == 1) y - bh - 3f else y + 3f
+                if (!reserveBadge(bx, by, bw, bh)) {
+                    by = if (msb.direction == 1) y + 3f else y - bh - 3f
+                    if (!reserveBadge(bx, by, bw, bh)) continue
+                }
+                val safeBy = by.coerceIn(4f, max(4f, pricePaneH - bh - 4f))
+                drawRect(color = pillBgColor, topLeft = Offset(bx, safeBy), size = Size(bw, bh))
+                drawRect(
+                    color = col.copy(alpha = 0.8f),
+                    topLeft = Offset(bx, safeBy),
+                    size = Size(bw, bh),
+                    style = Stroke(width = 1.1f)
+                )
+                textPaint.color = col.toArgb()
+                drawContext.canvas.nativeCanvas.drawText(tag, bx + 4f * density, safeBy + bh - 3f * density, textPaint)
+            }
         }
     }
 }

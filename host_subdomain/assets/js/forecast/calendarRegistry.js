@@ -140,6 +140,7 @@ const US_EQUITY_SYMBOLS = new Set([
   'WMT', 'COST', 'DIS', 'SBUX', 'MCD', 'KO',
   'LLY', 'UNH', 'PFE', 'XOM', 'CVX',
   'TSM', 'ASML', 'SSNLF', 'SKHY', 'BABA', 'NVO', 'TM', 'SAP', 'HSBC', '2222.SR', '2222SR',
+  'LAES', 'ARQQ', 'BTQ', 'NET', 'ZS', 'PANW', 'STX', 'WDC', 'ABNB', 'DASH', 'HUM', 'VEEV', 'COHR', 'CIEN', 'UAL',
 ]);
 
 export function resolveCalendarSpec(symbolCode = 'XAUUSD', providerId = '', customCalendar = null) {

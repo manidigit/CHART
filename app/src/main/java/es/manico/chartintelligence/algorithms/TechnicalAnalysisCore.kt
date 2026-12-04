@@ -148,6 +148,7 @@ object TechnicalAnalysisCore {
         val fullMacd: List<PriceFormatterAlgorithm.MacdPoint?> = emptyList(),
         val fullAtr14: List<Double?> = emptyList(),
         val fullSmcResult: PriceFormatterAlgorithm.SmcAnalysisResult? = null,
+        val msbObToolkit: Phase2IndicatorsAlgorithm.MsbObToolkitResult? = null,
         val fullPsar: List<PsarPoint?> = emptyList(),
         val fullIchimoku: IchimokuResult? = null,
         val fullKeltner: List<BandPoint?> = emptyList(),
@@ -804,6 +805,15 @@ object TechnicalAnalysisCore {
             fullMacd = if (tab.showMacd || tab.showOverlayMacd) PriceFormatterAlgorithm.computeMacdValues(closes, 12, 26, 9) else emptyList(),
             fullAtr14 = if (tab.showAtr14) PriceFormatterAlgorithm.computeAtrValues(candles, 14) else emptyList(),
             fullSmcResult = if (tab.showSmcStructure || tab.showFvg) PriceFormatterAlgorithm.detectSmcMarketStructures(candles, 3) else null,
+            msbObToolkit = if (tab.showMsbOb && candles.size >= 15) {
+                Phase2IndicatorsAlgorithm.computeMsbObToolkit(
+                    candles = candles,
+                    zScoreThreshold = tab.msbZScoreThreshold,
+                    timeframe = tab.timeframe
+                )
+            } else {
+                null
+            },
             fullPsar = if (tab.showPsar && candles.size >= 2) Phase2IndicatorsAlgorithm.computeParabolicSar(candles, 0.02, 0.20) else emptyList(),
             fullIchimoku = if (tab.showIchimoku) Phase2IndicatorsAlgorithm.computeIchimoku(candles, 9, 26, 52, 26) else null,
             fullKeltner = if (tab.showKeltner) Phase2IndicatorsAlgorithm.computeKeltnerChannels(candles, 20, 10, 2.0) else emptyList(),

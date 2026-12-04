@@ -114,6 +114,8 @@ fun CandlestickCanvas(
     modifier: Modifier = Modifier
 ) {
     val financialPalette = LocalFinancialPalette.current
+    val bgCol = MaterialTheme.colorScheme.background
+    val isDarkTheme = (bgCol.red * 0.299f + bgCol.green * 0.587f + bgCol.blue * 0.114f) < 0.5f
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val useLogScale = tab.isLogScale || (tab.activeDateRange == "All" && preferences.logarithmicScaleDefault)
@@ -163,6 +165,8 @@ fun CandlestickCanvas(
         tab.showOverlayMacd,
         tab.showAtr14,
         tab.showSmcStructure,
+        tab.showMsbOb,
+        tab.msbZScoreThreshold,
         tab.showFvg,
         tab.showPsar,
         tab.showIchimoku,
@@ -233,6 +237,7 @@ fun CandlestickCanvas(
         analysisBundle.sliceWindow(fullAtr14, startIndex, endIndexExclusive)
     }
     val fullSmcResult = analysisBundle.fullSmcResult
+    val msbObResult = analysisBundle.msbObToolkit
 
     val instrumentVolumeType = remember(tab.symbolCode, tab.provider) {
         UtcTimeAnchorAlgorithm.getInstrumentSpec(tab.symbolCode, tab.provider).volumeType
@@ -1117,6 +1122,24 @@ fun CandlestickCanvas(
                                 drawCircle(color = eqColor, radius = 3.0f, center = Offset(x1, y))
                                 drawCircle(color = eqColor, radius = 3.0f, center = Offset(x2, y))
                             }
+                        }
+
+                        // 5c-2. Market Structure Break & OB Probability Toolkit [LuxAlgo]
+                        if (tab.showMsbOb && msbObResult != null) {
+                            Phase2IndicatorRenderer.drawMsbObToolkitOverlay(
+                                scope = this,
+                                result = msbObResult,
+                                startIndex = startIndex,
+                                endIndexExclusive = endIndexExclusive,
+                                visibleCount = visibleSlice.size,
+                                slotW = slotW,
+                                canvasW = canvasW,
+                                pricePaneH = pricePaneH,
+                                priceToY = ::priceToY,
+                                showSessions = tab.msbShowSessions,
+                                isDarkTheme = isDarkTheme,
+                                preferences = preferences
+                            )
                         }
 
                         // 5d. Overlay Classic MACD directly on Main Price Canvas (without separate bottom pane)
@@ -2188,6 +2211,16 @@ fun CandlestickCanvas(
                                 color = preferences.smcStructureColor
                             )
                         }
+                        if (tab.showMsbOb && msbObResult != null) {
+                            Text(
+                                text = "MSB&OB · HP:${msbObResult.dashboard.activeHpObs} · ${msbObResult.dashboard.reliabilityPct}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 10.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = preferences.msbObColor
+                            )
+                        }
                         if (tab.showFvg && fullSmcResult != null) {
                             val visFvgCount = fullSmcResult.fvgs.count { it.endIndex >= startIndex && it.startIndex < endIndexExclusive }
                             Text(
@@ -2259,6 +2292,144 @@ fun CandlestickCanvas(
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                             .testTag("chart_history_boundary_pill")
                     )
+                }
+
+                // MSB & OB Probability Toolkit Mini-Dashboard HUD (Top-Right inside Price Pane)
+                if (tab.showMsbOb && tab.msbShowDashboard && msbObResult != null && pricePaneHeightDp >= 120.dp) {
+                    val dash = msbObResult.dashboard
+                    val relColor = when {
+                        dash.reliabilityPct >= 70 -> preferences.msbObBullColor
+                        dash.reliabilityPct >= 45 -> preferences.msbHpObColor
+                        else -> preferences.msbObBearColor
+                    }
+                    val zColor = when {
+                        dash.lastZScore >= dash.zScoreThreshold -> preferences.msbObBullColor
+                        dash.lastZScore <= -dash.zScoreThreshold -> preferences.msbObBearColor
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = plotTopPadDp + 6.dp, end = plotRightPadDp + 8.dp)
+                            .width(152.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
+                            .border(1.dp, financialPalette.cardBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("msb_ob_mini_dashboard"),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "MSB & OB",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 9.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = String.format(java.util.Locale.US, "Z≥%.1f", dash.zScoreThreshold),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = preferences.msbHpObColor
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Reliability",
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${dash.reliabilityPct}%",
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = relColor
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(fraction = (dash.reliabilityPct.coerceIn(0, 100) / 100f))
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(relColor)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Active HP-OB",
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${dash.activeHpObs} (↑${dash.activeBullHpObs}/↓${dash.activeBearHpObs})",
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = preferences.msbHpObColor
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "OB / MSB",
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${dash.activeObs} / ${dash.msbCount}",
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Mom Z",
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val zSign = if (dash.lastZScore >= 0.0) "+" else ""
+                            Text(
+                                text = String.format(java.util.Locale.US, "%s%.2fσ", zSign, dash.lastZScore),
+                                fontSize = 8.5.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = zColor
+                            )
+                        }
+                    }
                 }
 
                 // Honest Volume Sub-Pane Header / No-Volume Notice

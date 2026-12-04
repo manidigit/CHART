@@ -645,4 +645,482 @@ object Phase2IndicatorsAlgorithm {
             }
         }
     }
+
+    data class MsbEvent(
+        val direction: Int, // 1 = Bullish MSB, -1 = Bearish MSB
+        val pivotIndex: Int,
+        val breakIndex: Int,
+        val price: Double,
+        val zScore: Double
+    )
+
+    data class OrderBlockZone(
+        val direction: Int, // 1 = Bullish OB, -1 = Bearish OB
+        val startIndex: Int,
+        val breakIndex: Int,
+        val endIndex: Int,
+        val top: Double,
+        val bottom: Double,
+        val mid: Double,
+        val score: Int,
+        val isHighProb: Boolean,
+        val zScore: Double,
+        val isMitigated: Boolean,
+        val mitigatedIndex: Int?,
+        val tested: Boolean,
+        val respected: Boolean,
+        val touchCount: Int
+    )
+
+    data class SessionRangeBox(
+        val session: String, // SYDNEY, TOKYO, LONDON, NEW_YORK
+        val label: String,
+        val startIndex: Int,
+        val endIndex: Int,
+        val high: Double,
+        val low: Double
+    )
+
+    data class MsbObDashboardStats(
+        val reliabilityPct: Int = 0,
+        val hpReliabilityPct: Int = 0,
+        val totalObs: Int = 0,
+        val activeObs: Int = 0,
+        val activeHpObs: Int = 0,
+        val activeBullHpObs: Int = 0,
+        val activeBearHpObs: Int = 0,
+        val totalHpObs: Int = 0,
+        val msbCount: Int = 0,
+        val avgScore: Int = 0,
+        val lastZScore: Double = 0.0,
+        val zScoreThreshold: Double = 0.5
+    )
+
+    data class MsbObToolkitResult(
+        val msbs: List<MsbEvent> = emptyList(),
+        val orderBlocks: List<OrderBlockZone> = emptyList(),
+        val sessions: List<SessionRangeBox> = emptyList(),
+        val dashboard: MsbObDashboardStats = MsbObDashboardStats()
+    )
+
+    /**
+     * Market Structure Break & OB Probability Toolkit [LuxAlgo-inspired]:
+     * Exact Web/Android parity with TechnicalIndicators.computeMsbObToolkit().
+     */
+    fun computeMsbObToolkit(
+        candles: List<CandleBar>,
+        pivotLookback: Int = 7,
+        zScoreWindow: Int = 50,
+        zScoreThreshold: Double = 0.5,
+        hpThreshold: Int = 80,
+        maxTotalObs: Int = 18,
+        timeframe: String = "M15"
+    ): MsbObToolkitResult {
+        val n = candles.size
+        if (n < 15) return MsbObToolkitResult()
+
+        val lookback = pivotLookback.coerceIn(3, 20)
+        val zWin = zScoreWindow.coerceIn(10, 100)
+        val zThresh = zScoreThreshold.coerceIn(0.0, 3.0)
+        val hpThresh = hpThreshold.coerceIn(50, 95)
+        val maxObs = maxTotalObs.coerceIn(4, 30)
+        val tf = timeframe.trim().uppercase()
+
+        val atrSeries = PriceFormatterAlgorithm.computeAtrValues(candles, 14)
+        var rangeSum = 0.0
+        for (c in candles) {
+            rangeSum += max(0.0, c.high.toDouble() - c.low.toDouble())
+        }
+        val fallbackAtr = rangeSum / max(1, n)
+
+        // 1. Rolling Momentum Z-Score
+        val changes = DoubleArray(n)
+        for (i in 1 until n) {
+            changes[i] = candles[i].close.toDouble() - candles[i - 1].close.toDouble()
+        }
+        val momZ = DoubleArray(n)
+        for (i in 1 until n) {
+            val winStart = max(1, i - zWin + 1)
+            val count = i - winStart + 1
+            if (count < 5) {
+                momZ[i] = 0.0
+                continue
+            }
+            var sum = 0.0
+            for (j in winStart..i) sum += changes[j]
+            val mean = sum / count
+            var sq = 0.0
+            for (j in winStart..i) {
+                val d = changes[j] - mean
+                sq += d * d
+            }
+            val stdev = kotlin.math.sqrt(sq / count)
+            momZ[i] = if (stdev > 1e-12) (changes[i] - mean) / stdev else 0.0
+        }
+
+        // Rolling 20-bar average volume
+        val avgVol = DoubleArray(n)
+        var volSum = 0.0
+        val volWin = 20
+        for (i in 0 until n) {
+            val v = max(0.0, candles[i].volume.toDouble())
+            volSum += v
+            if (i >= volWin) {
+                volSum -= max(0.0, candles[i - volWin].volume.toDouble())
+            }
+            avgVol[i] = volSum / min(i + 1, volWin)
+        }
+
+        // 2. Non-lookahead Swing Highs & Swing Lows
+        data class MutablePivot(val index: Int, val price: Double, var broken: Boolean = false)
+        val swingHighs = mutableListOf<MutablePivot>()
+        val swingLows = mutableListOf<MutablePivot>()
+
+        for (p in lookback until (n - lookback)) {
+            val hi = candles[p].high.toDouble()
+            val lo = candles[p].low.toDouble()
+            var isHigh = true
+            var isLow = true
+            for (j in (p - lookback)..(p + lookback)) {
+                if (j == p) continue
+                val jh = candles[j].high.toDouble()
+                val jl = candles[j].low.toDouble()
+                if (j < p) {
+                    if (jh > hi) isHigh = false
+                    if (jl < lo) isLow = false
+                } else {
+                    if (jh >= hi) isHigh = false
+                    if (jl <= lo) isLow = false
+                }
+                if (!isHigh && !isLow) break
+            }
+            if (isHigh) swingHighs.add(MutablePivot(p, hi))
+            if (isLow) swingLows.add(MutablePivot(p, lo))
+        }
+
+        fun clamp01(v: Double): Double = v.coerceIn(0.0, 1.0)
+        fun round2(v: Double): Double = kotlin.math.round(v * 100.0) / 100.0
+
+        fun scoreOrderBlock(breakIdx: Int, dir: Int, zVal: Double): Int {
+            val bar = candles[breakIdx]
+            val o = bar.open.toDouble()
+            val h = bar.high.toDouble()
+            val l = bar.low.toDouble()
+            val c = bar.close.toDouble()
+            val vol = max(0.0, bar.volume.toDouble())
+            val localAtr = max(atrSeries.getOrNull(breakIdx) ?: fallbackAtr, 1e-9)
+
+            val zNorm = clamp01((abs(zVal) - 0.3) / 2.2)
+            val hasVol = avgVol[breakIdx] > 1e-9 && vol > 0.0
+            val volNorm = if (hasVol) {
+                val volRatio = vol / avgVol[breakIdx]
+                clamp01((volRatio - 0.6) / 1.9)
+            } else {
+                val bodyRatio = abs(c - o) / localAtr
+                clamp01((bodyRatio - 0.4) / 1.8)
+            }
+            val range = max(0.0, h - l)
+            val rangeRatio = range / localAtr
+            val closeConviction = if (range > 1e-12) {
+                if (dir == 1) (c - l) / range else (h - c) / range
+            } else {
+                0.5
+            }
+            val dispNorm = clamp01(0.6 * clamp01((rangeRatio - 0.5) / 1.8) + 0.4 * clamp01(closeConviction))
+            val raw = kotlin.math.round(20.0 + 40.0 * zNorm + 22.0 * volNorm + 18.0 * dispNorm).toInt()
+            return raw.coerceIn(10, 99)
+        }
+
+        fun findOriginCandle(breakIdx: Int, pivotIdx: Int, dir: Int): Int {
+            val searchStart = max(0, max(pivotIdx, breakIdx - 15))
+            for (k in (breakIdx - 1) downTo searchStart) {
+                val o = candles[k].open.toDouble()
+                val c = candles[k].close.toDouble()
+                if (dir == 1 && c < o) return k
+                if (dir == -1 && c > o) return k
+            }
+            val fbStart = max(0, breakIdx - 8)
+            var bestIdx = max(0, breakIdx - 1)
+            for (k in fbStart until breakIdx) {
+                if (dir == 1 && candles[k].low.toDouble() < candles[bestIdx].low.toDouble()) {
+                    bestIdx = k
+                }
+                if (dir == -1 && candles[k].high.toDouble() > candles[bestIdx].high.toDouble()) {
+                    bestIdx = k
+                }
+            }
+            return bestIdx
+        }
+
+        // 3. Detect Z-Score Gated MSBs & Extract Order Blocks
+        data class MutableOb(
+            val direction: Int,
+            val startIndex: Int,
+            val breakIndex: Int,
+            var endIndex: Int,
+            val top: Double,
+            val bottom: Double,
+            val mid: Double,
+            val score: Int,
+            val isHighProb: Boolean,
+            val zScore: Double,
+            var isMitigated: Boolean = false,
+            var mitigatedIndex: Int? = null,
+            var tested: Boolean = false,
+            var respected: Boolean = false,
+            var touchCount: Int = 0
+        )
+
+        val msbs = mutableListOf<MsbEvent>()
+        val rawObs = mutableListOf<MutableOb>()
+        var activeHigh: MutablePivot? = null
+        var activeLow: MutablePivot? = null
+        var shPtr = 0
+        var slPtr = 0
+
+        for (i in 0 until n) {
+            while (shPtr < swingHighs.size && swingHighs[shPtr].index + lookback <= i) {
+                activeHigh = swingHighs[shPtr].copy()
+                shPtr++
+            }
+            while (slPtr < swingLows.size && swingLows[slPtr].index + lookback <= i) {
+                activeLow = swingLows[slPtr].copy()
+                slPtr++
+            }
+
+            val close = candles[i].close.toDouble()
+            val z = momZ[i]
+
+            val ah = activeHigh
+            if (ah != null && !ah.broken && close > ah.price) {
+                ah.broken = true
+                if (z >= zThresh) {
+                    val rz = round2(z)
+                    msbs.add(MsbEvent(1, ah.index, i, ah.price, rz))
+                    val obIdx = findOriginCandle(i, ah.index, 1)
+                    val obBar = candles[obIdx]
+                    val top = obBar.high.toDouble()
+                    val bottom = obBar.low.toDouble()
+                    val score = scoreOrderBlock(i, 1, z)
+                    rawObs.add(
+                        MutableOb(
+                            direction = 1,
+                            startIndex = obIdx,
+                            breakIndex = i,
+                            endIndex = n - 1,
+                            top = top,
+                            bottom = bottom,
+                            mid = (top + bottom) / 2.0,
+                            score = score,
+                            isHighProb = score >= hpThresh,
+                            zScore = rz
+                        )
+                    )
+                }
+            }
+
+            val al = activeLow
+            if (al != null && !al.broken && close < al.price) {
+                al.broken = true
+                if (z <= -zThresh) {
+                    val rz = round2(z)
+                    msbs.add(MsbEvent(-1, al.index, i, al.price, rz))
+                    val obIdx = findOriginCandle(i, al.index, -1)
+                    val obBar = candles[obIdx]
+                    val top = obBar.high.toDouble()
+                    val bottom = obBar.low.toDouble()
+                    val score = scoreOrderBlock(i, -1, z)
+                    rawObs.add(
+                        MutableOb(
+                            direction = -1,
+                            startIndex = obIdx,
+                            breakIndex = i,
+                            endIndex = n - 1,
+                            top = top,
+                            bottom = bottom,
+                            mid = (top + bottom) / 2.0,
+                            score = score,
+                            isHighProb = score >= hpThresh,
+                            zScore = rz
+                        )
+                    )
+                }
+            }
+        }
+
+        // 4. Evaluate OB Retests, Respect & Mitigation
+        for (ob in rawObs) {
+            for (m in (ob.breakIndex + 1) until n) {
+                val hi = candles[m].high.toDouble()
+                val lo = candles[m].low.toDouble()
+                val cl = candles[m].close.toDouble()
+
+                if (ob.direction == 1) {
+                    if (cl < ob.bottom) {
+                        ob.isMitigated = true
+                        ob.mitigatedIndex = m
+                        ob.endIndex = m
+                        break
+                    }
+                    if (lo <= ob.top) {
+                        ob.tested = true
+                        ob.touchCount++
+                        if (cl >= ob.mid) ob.respected = true
+                    } else if (ob.tested && cl > ob.top) {
+                        ob.respected = true
+                    }
+                } else {
+                    if (cl > ob.top) {
+                        ob.isMitigated = true
+                        ob.mitigatedIndex = m
+                        ob.endIndex = m
+                        break
+                    }
+                    if (hi >= ob.bottom) {
+                        ob.tested = true
+                        ob.touchCount++
+                        if (cl <= ob.mid) ob.respected = true
+                    } else if (ob.tested && cl < ob.bottom) {
+                        ob.respected = true
+                    }
+                }
+            }
+        }
+
+        // 5. Reliability & HP-OB Dashboard Metrics
+        val totalObs = rawObs.size
+        val activeObs = rawObs.count { !it.isMitigated }
+        val activeHpList = rawObs.filter { !it.isMitigated && it.isHighProb }
+        val activeHpObs = activeHpList.size
+        val activeBullHpObs = activeHpList.count { it.direction == 1 }
+        val activeBearHpObs = activeHpList.count { it.direction == -1 }
+        val totalHpObs = rawObs.count { it.isHighProb }
+
+        val resolvedObs = rawObs.filter { it.respected || it.isMitigated }
+        val respectedObs = resolvedObs.count { it.respected }
+        val reliabilityPct = if (resolvedObs.isNotEmpty()) {
+            kotlin.math.round((respectedObs.toDouble() / resolvedObs.size) * 100.0).toInt()
+        } else if (totalObs > 0) 100 else 0
+
+        val resolvedHp = rawObs.filter { it.isHighProb && (it.respected || it.isMitigated) }
+        val respectedHp = resolvedHp.count { it.respected }
+        val hpReliabilityPct = if (resolvedHp.isNotEmpty()) {
+            kotlin.math.round((respectedHp.toDouble() / resolvedHp.size) * 100.0).toInt()
+        } else if (totalHpObs > 0) 100 else 0
+
+        val avgScore = if (totalObs > 0) {
+            kotlin.math.round(rawObs.sumOf { it.score }.toDouble() / totalObs).toInt()
+        } else 0
+
+        // 6. Intraday UTC Trading Session Ranges (Sydney, Tokyo, London, New York)
+        val sessions = mutableListOf<SessionRangeBox>()
+        val isIntraday = tf !in setOf("D1", "W1", "MN1")
+        if (isIntraday) {
+            data class SessionDef(val key: String, val label: String, val startH: Int, val endH: Int, val wraps: Boolean)
+            data class MutableSessionBox(
+                val session: String,
+                val label: String,
+                val dayKey: String,
+                val startIndex: Int,
+                var endIndex: Int,
+                var high: Double,
+                var low: Double
+            )
+            val defs = listOf(
+                SessionDef("SYDNEY", "Sydney", 22, 7, true),
+                SessionDef("TOKYO", "Tokyo", 0, 9, false),
+                SessionDef("LONDON", "London", 7, 16, false),
+                SessionDef("NEW_YORK", "New York", 13, 22, false)
+            )
+            for (def in defs) {
+                val boxes = mutableListOf<MutableSessionBox>()
+                var cur: MutableSessionBox? = null
+                for (i in 0 until n) {
+                    val ms = candles[i].openTimeUtcMillis
+                    if (ms <= 0L) continue
+                    val zdt = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC)
+                    val h = zdt.hour
+                    val inWindow = if (def.wraps) (h >= def.startH || h < def.endH) else (h >= def.startH && h < def.endH)
+                    if (!inWindow) {
+                        if (cur != null) {
+                            boxes.add(cur)
+                            cur = null
+                        }
+                        continue
+                    }
+                    val anchorZdt = if (def.wraps && h < def.endH) {
+                        Instant.ofEpochMilli(ms - 86_400_000L).atZone(ZoneOffset.UTC)
+                    } else {
+                        zdt
+                    }
+                    val dayKey = "${anchorZdt.year}-${anchorZdt.monthValue}-${anchorZdt.dayOfMonth}"
+                    val hi = candles[i].high.toDouble()
+                    val lo = candles[i].low.toDouble()
+                    if (cur == null || cur.dayKey != dayKey) {
+                        if (cur != null) boxes.add(cur)
+                        cur = MutableSessionBox(def.key, def.label, dayKey, i, i, hi, lo)
+                    } else {
+                        cur.endIndex = i
+                        if (hi > cur.high) cur.high = hi
+                        if (lo < cur.low) cur.low = lo
+                    }
+                }
+                if (cur != null) boxes.add(cur)
+                for (b in boxes.takeLast(3)) {
+                    if (b.endIndex >= b.startIndex && b.high > b.low) {
+                        sessions.add(
+                            SessionRangeBox(
+                                session = b.session,
+                                label = b.label,
+                                startIndex = b.startIndex,
+                                endIndex = b.endIndex,
+                                high = b.high,
+                                low = b.low
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        val finalObs = rawObs.takeLast(maxObs).map { o ->
+            OrderBlockZone(
+                direction = o.direction,
+                startIndex = o.startIndex,
+                breakIndex = o.breakIndex,
+                endIndex = o.endIndex,
+                top = o.top,
+                bottom = o.bottom,
+                mid = o.mid,
+                score = o.score,
+                isHighProb = o.isHighProb,
+                zScore = o.zScore,
+                isMitigated = o.isMitigated,
+                mitigatedIndex = o.mitigatedIndex,
+                tested = o.tested,
+                respected = o.respected,
+                touchCount = o.touchCount
+            )
+        }
+
+        return MsbObToolkitResult(
+            msbs = msbs.takeLast(24),
+            orderBlocks = finalObs,
+            sessions = sessions,
+            dashboard = MsbObDashboardStats(
+                reliabilityPct = reliabilityPct,
+                hpReliabilityPct = hpReliabilityPct,
+                totalObs = totalObs,
+                activeObs = activeObs,
+                activeHpObs = activeHpObs,
+                activeBullHpObs = activeBullHpObs,
+                activeBearHpObs = activeBearHpObs,
+                totalHpObs = totalHpObs,
+                msbCount = msbs.size,
+                avgScore = avgScore,
+                lastZScore = round2(momZ[n - 1]),
+                zScoreThreshold = zThresh
+            )
+        )
+    }
 }
