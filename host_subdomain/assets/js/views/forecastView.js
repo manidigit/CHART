@@ -24,6 +24,7 @@ import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastE
 import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.41';
 import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.41';
 import {
+  evaluatePathQualityVector,
   extractTrajectoryBehavioralEvents,
   buildBehaviorScenarioContract,
 } from '../forecast/marketContextEngine.js?v=1.47.41';
@@ -627,6 +628,18 @@ export function renderForecastStudioFanCanvas(
       ctx.restore();
     }
 
+    if (Number.isInteger(forecast?.divergenceIndex)) {
+      ctx.save();
+      ctx.strokeStyle = '#D97706';
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      const divergenceX = xOf(hist.length + forecast.divergenceIndex);
+      ctx.moveTo(divergenceX, padT);
+      ctx.lineTo(divergenceX, padT + plotH);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Present divider line
     ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.75)' : 'rgba(15,23,42,0.7)';
     ctx.lineWidth = 1.4;
@@ -1012,7 +1025,8 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
       ? `${descriptions[observed.status]} · ${observed.count}/${session.horizonBars}`
       : label('برای دریافت کندل‌های واقعی، به‌روزرسانی را بزنید.', 'Refresh to load actual candles.');
     mountForecastComparison(content.querySelector('[data-session-chart]'), {
-      result: { modelTrajectories: session.runs, actualPoints: observed?.actualPoints },
+      result: { modelTrajectories: session.runs, actualPoints: observed?.actualPoints,
+        anchorClose: session.anchorClose, anchorOpenTimeUtcMs: session.anchorOpenTimeUtcMs },
       candles: session.snapshot.candles,
       decimals: 2, isDark, isFa,
     });
@@ -1070,6 +1084,72 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
   list.click();
 }
 
+
+const PATH_SIMILARITY = Object.freeze({ version: '1', maxMaeAtr: 1, minDirectionPct: 65, minTurnPct: 50 });
+
+export function analyzeComparableForecastPaths({ models, actualPoints = [], anchorClose, atrAtAnchor }) {
+  const validPoint = (point) => point && Number.isFinite(point.q50) && point.q50 > 0;
+  const time = (point) => Number(point?.openTimeUtcMs ?? point?.open_time_utc_ms ?? 0);
+  const reference = models.find((model) => model.points?.length && model.points.every((point) => validPoint(point) && time(point) > 0));
+  if (!reference || !(anchorClose > 0) || !(atrAtAnchor > 0)) return null;
+  const clock = reference.points.map(time);
+  if (clock.some((stamp, index) => index > 0 && stamp <= clock[index - 1])) return null;
+  const candidates = models.filter((model) => model.points?.length === clock.length &&
+    model.points.every((point, index) => validPoint(point) && time(point) === clock[index]))
+    .slice().sort((a, b) => a.modelId.localeCompare(b.modelId));
+  const names = new Map(candidates.map((model) => [model.modelId, model.modelName || model.modelId]));
+  const compare = (trajPoints, actualCandles) => evaluatePathQualityVector({
+    anchorClose, atrAtAnchor, trajPoints, actualCandles,
+  });
+  const matrix = new Map(candidates.map((model) => [model.modelId, new Map()]));
+  for (let i = 0; i < candidates.length; i++) {
+    for (let j = i + 1; j < candidates.length; j++) {
+      const first = candidates[i];
+      const second = candidates[j];
+      const forward = compare(first.points, second.points.map((point) => point.q50));
+      const reverse = compare(second.points, first.points.map((point) => point.q50));
+      const turns = Math.min(forward.turningPointAgreementPct, reverse.turningPointAgreementPct);
+      const distance = forward.volAdjustedMaeAtr;
+      const similar = distance <= PATH_SIMILARITY.maxMaeAtr &&
+        Math.min(forward.segmentDirectionSimilarityPct, reverse.segmentDirectionSimilarityPct) >= PATH_SIMILARITY.minDirectionPct &&
+        (!(forward.predictedTurnCount || forward.actualTurnCount) || turns >= PATH_SIMILARITY.minTurnPct) &&
+        forward.pullbackDepthErrorAtr <= PATH_SIMILARITY.maxMaeAtr;
+      const pair = { distance, similar };
+      matrix.get(first.modelId).set(second.modelId, pair);
+      matrix.get(second.modelId).set(first.modelId, pair);
+    }
+  }
+  const groups = [];
+  for (const { modelId } of candidates) {
+    const group = groups.find((ids) => ids.every((id) => matrix.get(modelId).get(id)?.similar));
+    if (group) group.push(modelId);
+    else groups.push([modelId]);
+  }
+  const clusters = groups.map((ids) => {
+    const distanceToGroup = (id) => ids.reduce((sum, other) => sum + (matrix.get(id).get(other)?.distance || 0), 0);
+    const representative = ids.reduce((best, id) => distanceToGroup(id) < distanceToGroup(best) ? id : best);
+    return { names: ids.map((id) => names.get(id)), representative: names.get(representative) };
+  });
+  const widest = candidates.length > 1 ? clock.reduce((best, stamp, index) => {
+    const closes = candidates.map((model) => model.points[index].q50);
+    const spreadAtr = (Math.max(...closes) - Math.min(...closes)) / atrAtAnchor;
+    return !best || spreadAtr > best.spreadAtr ? { index, stamp, spreadAtr } : best;
+  }, null) : null;
+
+  // Per-session metrics compare the same contiguous, timestamp-matched observed prefix for every model.
+  const firstGap = clock.findIndex((stamp, index) => {
+    const observed = actualPoints[index];
+    return time(observed) !== stamp || !Number.isFinite(Number(observed?.close)) || Number(observed.close) <= 0;
+  });
+  const observedBars = firstGap < 0 ? clock.length : firstGap;
+  const accuracy = observedBars >= 3 ? candidates.map((model) => ({
+    name: names.get(model.modelId),
+    metrics: compare(model.points.slice(0, observedBars), actualPoints.slice(0, observedBars)),
+    terminalError: Math.abs(model.points[observedBars - 1].q50 - Number(actualPoints[observedBars - 1].close)),
+  })) : [];
+  return { version: PATH_SIMILARITY.version, clusters, widest, accuracy, observedBars, horizon: clock.length };
+}
+
 export function mountForecastComparison(container, { result, candles, decimals, isDark, isFa }) {
   if (!container) return;
   const models = (result?.modelTrajectories || []).map((model) => ({
@@ -1111,9 +1191,11 @@ export function mountForecastComparison(container, { result, candles, decimals, 
       <output data-compare-readout style="display:block;overflow-wrap:anywhere"></output>
       <label>${label('زوم افقی', 'Horizontal zoom')}<select data-compare-zoom><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>
       <div style="overflow-x:auto" dir="ltr"><div data-compare-plots></div></div>
+      <div data-compare-analysis></div>
     </section>`;
   const plots = container.querySelector('[data-compare-plots]');
   const readout = container.querySelector('[data-compare-readout]');
+  const analysisPanel = container.querySelector('[data-compare-analysis]');
   const layout = container.querySelector('[data-compare-layout]');
   const history = container.querySelector('[data-compare-history]');
   const zoom = container.querySelector('[data-compare-zoom]');
@@ -1123,6 +1205,14 @@ export function mountForecastComparison(container, { result, candles, decimals, 
   const horizon = Math.max(actualPoints.length, ...available.map((model) => model.points.length));
   let panels = [];
   let visible = [];
+  const anchorHistory = historyCandles.filter((bar) => !result?.anchorOpenTimeUtcMs ||
+    Number(bar.open_time_utc_ms ?? bar.openTimeUtcMs) <= result.anchorOpenTimeUtcMs).slice(-15);
+  const trueRanges = anchorHistory.slice(1).map((bar, index) => Math.max(
+    Number(bar.high) - Number(bar.low), Math.abs(Number(bar.high) - Number(anchorHistory[index].close)),
+    Math.abs(Number(bar.low) - Number(anchorHistory[index].close))
+  )).filter(Number.isFinite);
+  const atrAtAnchor = result?.featuresSummary?.atr14 || (trueRanges.length === 14 ? trueRanges.reduce((a, b) => a + b, 0) / 14 : 0);
+  const anchorClose = Number(result?.anchorClose || anchorHistory.at(-1)?.close);
   let bars = [];
   let hover = null;
   let frame = null;
@@ -1156,6 +1246,35 @@ export function mountForecastComparison(container, { result, candles, decimals, 
     hover = null;
     panels = [];
     plots.replaceChildren();
+    const evidence = analyzeComparableForecastPaths({ models: visible, actualPoints, anchorClose, atrAtAnchor });
+    const details = evidence?.widest ? `
+      <details>
+        <summary>${label('شباهت مسیر مدل‌ها', 'Model path similarity')}</summary>
+        <p>${label('روش آزمایشی نسخه', 'Experimental method, version')} ${evidence.version} · ${label('فاصله بر حسب ATR مبدأ', 'Distance in anchor ATR')}</p>
+        <ul>${evidence.clusters.map((group) => `<li>${escapeHtml(group.names.join(', '))} · ${label('مسیر نماینده', 'Representative path')} ${escapeHtml(group.representative)}</li>`).join('')}</ul>
+        <p>${label('بیشترین اختلاف', 'Largest divergence')} · +${evidence.widest.index + 1} · ${formatUtcDateTimeShort(evidence.widest.stamp)} · ${evidence.widest.spreadAtr.toFixed(2)} ATR</p>
+      </details>` : '';
+    const scores = evidence?.accuracy.length ? `
+      <details open>
+        <summary>${label('دقت همین جلسه', 'Accuracy for this session')} · ${evidence.observedBars}/${evidence.horizon}</summary>
+        <div style="overflow-x:auto">
+          <table class="ci-fc-table"><thead><tr>
+            ${[label('مدل','Model'), 'MAE', label('نقاط برگشت','Turns'), label('خطای زمان برگشت','Turn timing error'), label('جهت مسیر','Path direction'),
+              label('خطای عمق اصلاح','Pullback depth error'), label('خطای دامنه','Range error'),
+              label('برگشت کاذب/ازدست‌رفته','False/missed turns'), label('خطای آخرین گام','Last-step error')].map((title) => `<th>${title}</th>`).join('')}
+          </tr></thead><tbody>
+          ${evidence.accuracy.map(({ name, metrics, terminalError }) => `<tr>
+            <td>${escapeHtml(name)}</td><td>${metrics.stepMae.toFixed(decimals)}</td>
+            <td>${metrics.predictedTurnCount + metrics.actualTurnCount ? metrics.turningPointAgreementPct.toFixed(1) + '%' : '—'}</td>
+            <td>${metrics.matchedTurnCount ? metrics.turningTimingErrorBars.toFixed(1) : '—'}</td>
+            <td>${metrics.segmentDirectionSimilarityPct.toFixed(1)}%</td>
+            <td>${metrics.pullbackDepthErrorAtr.toFixed(2)} ATR</td><td>${metrics.amplitudeErrorAtr.toFixed(2)} ATR</td>
+            <td>${metrics.falseTurns}/${metrics.missedTurns}</td><td>${terminalError.toFixed(decimals)}</td>
+          </tr>`).join('')}
+          </tbody></table>
+        </div>
+      </details>` : actualPoints.some(Boolean) ? `<p>${label('برای سنجش مسیر، دست‌کم سه کندل واقعیِ پیوسته لازم است.', 'Path scoring requires at least three contiguous observed candles.')}</p>` : '';
+    analysisPanel.innerHTML = details + scores;
     plots.style.width = `${Number(zoom.value) * 100}%`;
     plots.style.minWidth = '320px';
     for (const input of container.querySelectorAll('[data-compare-model]')) {
@@ -1190,7 +1309,7 @@ export function mountForecastComparison(container, { result, candles, decimals, 
       plots.append(canvas);
       panels.push({ canvas, payload: {
         points: primary.points, selectedChartModelId: primary.modelId, primaryLineColor: primary.color,
-        modelTrajectories: group, actualPoints, comparisonScale, renderMode: 'FAN_CHART',
+        modelTrajectories: group, actualPoints, comparisonScale, divergenceIndex: evidence?.widest?.spreadAtr > 0 ? evidence.widest.index : null, renderMode: 'FAN_CHART',
       } });
       canvas.addEventListener('pointermove', (event) => {
         const geometry = canvas.__ciLayout;

@@ -6381,3 +6381,33 @@ test('FORECAST-REPLAY-03: pinned-anchor forecasts cannot depend on future prices
     assert.notEqual(changed.windows[0].actualPoints[0].close, original.windows[0].actualPoints[0].close);
   }
 });
+
+test('FORECAST-PATH-COMPARE-01: groups similar paths and evaluates realized moves on the same closed-bar prefix', async () => {
+  const { analyzeComparableForecastPaths } = await import('../host_subdomain/assets/js/views/forecastView.js');
+  const start = Date.UTC(2026, 8, 1);
+  const point = (close, i) => ({ q50: close, q10: close - 1, q90: close + 1, openTimeUtcMs: start + i * 900000 });
+  const wave = [102, 105, 108, 104, 100, 103, 106, 101, 100];
+  const models = [
+    { modelId: 'wave', points: wave.map(point) },
+    { modelId: 'near', points: wave.map((close, i) => point(close + 0.1, i)) },
+    { modelId: 'flat', points: wave.map((_, i) => point(100, i)) },
+    { modelId: 'wrong-clock', points: wave.map((close, i) => point(close, i + 1)) },
+  ];
+  const actualPoints = wave.map((close, i) => ({ close, open_time_utc_ms: start + i * 900000 }));
+  const common = { models, anchorClose: 100, atrAtAnchor: 2 };
+  const full = analyzeComparableForecastPaths({ ...common, actualPoints });
+  assert.equal(full.version, '1');
+  assert.equal(full.clusters.length, 2);
+  assert.ok(full.clusters.some((group) => group.names.includes('wave') && group.names.includes('near')));
+  assert.equal(full.widest.index, 2);
+  const accurate = full.accuracy.find((model) => model.name === 'wave');
+  const flat = full.accuracy.find((model) => model.name === 'flat');
+  assert.equal(accurate.terminalError, flat.terminalError);
+  assert.ok(accurate.metrics.pathQualityScore > flat.metrics.pathQualityScore);
+  assert.equal(full.accuracy.some((entry) => entry.name === 'wrong-clock'), false);
+  const gap = actualPoints.slice();
+  gap[4] = null;
+  const partial = analyzeComparableForecastPaths({ ...common, actualPoints: gap });
+  assert.equal(partial.observedBars, 4);
+  assert.ok(partial.accuracy.every((model) => model.metrics.horizonBars === 4));
+});
