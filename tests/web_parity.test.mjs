@@ -1848,7 +1848,8 @@ test('FORECAST-PHASE1-STUDIO-PARITY-03: New workspace renders full 12-panel Fore
   const app = await readFile(new URL('../host_subdomain/assets/js/app.js', import.meta.url), 'utf8');
   const store = await readFile(new URL('../host_subdomain/assets/js/core/store.js', import.meta.url), 'utf8');
   assert.match(app, /const isNativeModelSelected = currentModel !== 'structural_wave_js'/);
-  assert.match(app, /const nativeEvaluation = \(selected === 'structural' \|\| needsNativeEvaluation\)/);
+  assert.match(app, /const nativeBuild = \(selected === 'structural' \|\| needsNativeEvaluation\)/);
+  assert.match(app, /const nativeEvaluation = nativeBuild\?\.result/);
   assert.match(app, /<section class="ci-forecast-studio">/);
   assert.match(app, /class="ci-fc-controls-row"/);
   assert.match(app, /class="ci-fc-subtabs-bar"/);

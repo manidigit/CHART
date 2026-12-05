@@ -319,10 +319,10 @@ export function renderForecastStudioFanCanvas(
     (t) =>
       t.status === MODEL_EXECUTION_STATUS.SUCCESS &&
       Array.isArray(t.points) &&
-      t.points.length >= pts.length &&
+      (forecast.comparisonScale || t.points.length >= pts.length) &&
       t.modelId !== forecast.selectedChartModelId &&
       (!Array.isArray(forecast.visibleComparisonModelIds) || forecast.visibleComparisonModelIds.includes(t.modelId)) &&
-      ['structural_wave_js', 'empirical_analogs', 'smc_prediction_js', 'native_arima_diff', 'native_prophet_decomp', 'native_seq_recurrent_approx', 'native_quantile_attention_approx', 'py_arima', 'py_arima_statsmodels', 'py_prophet', 'py_lstm_mc', 'py_lstm_torch', 'py_tft', 'py_tft_torch'].includes(t.modelId)
+      (forecast.comparisonScale || ['structural_wave_js', 'empirical_analogs', 'smc_prediction_js', 'native_arima_diff', 'native_prophet_decomp', 'native_seq_recurrent_approx', 'native_quantile_attention_approx', 'py_arima', 'py_arima_statsmodels', 'py_prophet', 'py_lstm_mc', 'py_lstm_torch', 'py_tft', 'py_tft_torch'].includes(t.modelId))
   );
 
   let minP = Infinity;
@@ -363,6 +363,9 @@ export function renderForecastStudioFanCanvas(
       maxP = Math.max(maxP, close);
     }
   }
+  if (forecast?.comparisonScale) {
+    ({ minP, maxP } = forecast.comparisonScale);
+  }
   const padPrice = Math.max(1e-6, (maxP - minP) * 0.08);
   minP -= padPrice;
   maxP += padPrice;
@@ -373,7 +376,7 @@ export function renderForecastStudioFanCanvas(
   const padB = 26;
   const plotW = Math.max(100, w - padL - padR);
   const plotH = Math.max(80, h - padT - padB);
-  const totalSlots = hist.length + pts.length;
+  const totalSlots = hist.length + (forecast?.comparisonScale?.horizon || pts.length);
   const slotW = plotW / Math.max(1, totalSlots);
 
   const xOf = (idx) => padL + (idx + 0.5) * slotW;
@@ -558,8 +561,7 @@ export function renderForecastStudioFanCanvas(
       ctx.setLineDash(hasExplicitColor ? [4, 3] : [2, 3]);
       ctx.beginPath();
       ctx.moveTo(xOf(hist.length - 1), yOf(Number(hist[hist.length - 1].close)));
-      for (let idx = 0; idx < pts.length; idx++) {
-        if (!tr.points[idx]) break;
+      for (let idx = 0; idx < tr.points.length && idx < totalSlots - hist.length; idx++) {
         ctx.lineTo(xOf(hist.length + idx), yOf(Number(tr.points[idx].q50)));
       }
       ctx.stroke();
@@ -704,7 +706,7 @@ export function renderForecastStudioFanCanvas(
         const q10Val = Number(pt.q10 ?? q50Val);
         const q90Val = Number(pt.q90 ?? q50Val);
         focusY = yOf(q50Val);
-        const activeDotCol = useCoord ? '#A855F7' : (MODEL_OVERLAY_COLORS[forecast?.selectedChartModelId] || '#F59E0B');
+        const activeDotCol = useCoord ? '#A855F7' : (forecast?.primaryLineColor || MODEL_OVERLAY_COLORS[forecast?.selectedChartModelId] || '#F59E0B');
 
         // Vertical corridor tick for hovered step
         ctx.strokeStyle = activeDotCol;
@@ -872,6 +874,167 @@ export function bindForecastCanvasHover(
   canvas.addEventListener('touchend', () => {
     scheduleDraw(null);
   });
+}
+
+
+export function mountForecastComparison(container, { result, candles, decimals, isDark, isFa }) {
+  if (!container) return;
+  const models = (result?.modelTrajectories || []).map((model) => ({
+    ...model,
+    color: MODEL_OVERLAY_COLORS[model.modelId] || `hsl(${Array.from(model.modelId).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 360, 0)} 68% 48%)`,
+  }));
+  const canPlot = (model) => model.status === MODEL_EXECUTION_STATUS.SUCCESS && model.points?.length > 0;
+  const available = models.filter(canPlot);
+  const label = (fa, en) => isFa ? fa : en;
+  const statusLabel = { SUCCESS: label('موفق', 'Success'), FAILED: label('ناموفق', 'Failed'), SKIPPED: label('رد شده', 'Skipped') };
+  const button = (action, text) => `<button type="button" class="chip" data-compare-command="${action}">${text}</button>`;
+  container.innerHTML = `
+    <section class="ci-fc-card" aria-label="${label('مقایسه مدل‌ها', 'Compare models')}">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        ${button('all', label('انتخاب همه', 'Select all'))}
+        ${button('none', label('انتخاب هیچ', 'Select none'))}
+        <label>${label('چیدمان', 'Layout')}
+          <select data-compare-layout>
+            <option value="combined">${label('هم‌زمان', 'Combined')}</option>
+            <option value="separate">${label('جداگانه', 'Separate')}</option>
+          </select>
+        </label>
+        <label>${label('کندل‌های تاریخچه', 'History candles')}
+          <select data-compare-history><option>48</option><option>24</option><option>12</option></select>
+        </label>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-block:8px">
+        ${models.map((model, index) => `
+          <div class="chip">
+            <label>
+              <input type="checkbox" data-compare-model="${index}" ${canPlot(model) ? 'checked' : 'disabled'}>
+              <span style="color:${model.color}" aria-hidden="true">●</span>
+              ${escapeHtml(model.modelName || model.modelId)} · ${escapeHtml(statusLabel[model.status] || model.status || '')}
+            </label>
+            ${canPlot(model) ? button(index, label('فقط این مدل', 'Only this model')) : ''}
+            ${model.reason ? `<small>${escapeHtml(model.reason)}</small>` : ''}
+          </div>`).join('')}
+      </div>
+      <output data-compare-readout style="display:block;overflow-wrap:anywhere"></output>
+      <label>${label('زوم افقی', 'Horizontal zoom')}<select data-compare-zoom><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+      <div style="overflow-x:auto" dir="ltr"><div data-compare-plots></div></div>
+    </section>`;
+  const plots = container.querySelector('[data-compare-plots]');
+  const readout = container.querySelector('[data-compare-readout]');
+  const layout = container.querySelector('[data-compare-layout]');
+  const history = container.querySelector('[data-compare-history]');
+  const zoom = container.querySelector('[data-compare-zoom]');
+  const selected = new Set(available.map((model) => model.modelId));
+  const historyCandles = Array.isArray(candles) ? candles : [];
+  const actualPoints = Array.isArray(result?.actualPoints) ? result.actualPoints : [];
+  const horizon = Math.max(actualPoints.length, ...available.map((model) => model.points.length));
+  let panels = [];
+  let visible = [];
+  let bars = [];
+  let hover = null;
+  let frame = null;
+
+  function draw() {
+    frame = null;
+    for (const { canvas, payload } of panels) {
+      renderForecastStudioFanCanvas(canvas, bars, payload, decimals, isDark, 'independent', hover);
+    }
+    const step = hover === null ? -1 : hover - bars.length;
+    const actual = step >= 0 ? actualPoints[step] : bars[hover];
+    const actualPrice = Number(actual?.close ?? actual);
+    const forecastPoint = visible.find((model) => model.points[step])?.points[step];
+    const stamp = actual?.openTimeUtcMs ?? actual?.open_time_utc_ms
+      ?? forecastPoint?.openTimeUtcMs ?? forecastPoint?.open_time_utc_ms;
+    const values = step < 0 ? [] : visible.flatMap((model) => {
+      const price = Number(model.points[step]?.q50);
+      return Number.isFinite(price)
+        ? [`${model.modelName || model.modelId} ${PriceFormatter.formatPrice(price, decimals)}`] : [];
+    });
+    readout.textContent = hover === null ? '' : [
+      formatUtcDateTimeShort(stamp),
+      Number.isFinite(actualPrice) ? `${label('واقعی', 'Actual')} ${PriceFormatter.formatPrice(actualPrice, decimals)}` : '',
+      ...values,
+    ].filter(Boolean).join(' · ');
+  }
+
+  function refresh() {
+    visible = available.filter((model) => selected.has(model.modelId));
+    bars = historyCandles.slice(-Number(history.value));
+    hover = null;
+    panels = [];
+    plots.replaceChildren();
+    plots.style.width = `${Number(zoom.value) * 100}%`;
+    plots.style.minWidth = '320px';
+    for (const input of container.querySelectorAll('[data-compare-model]')) {
+      input.checked = selected.has(models[Number(input.dataset.compareModel)].modelId);
+    }
+    if (!bars.length || !visible.length) {
+      plots.textContent = !bars.length ? label('تاریخچهٔ کندل در دسترس نیست.', 'Candle history is unavailable.')
+        : label('مدلی قابل نمایش انتخاب نشده است.', 'No plottable model selected.');
+      draw();
+      return;
+    }
+    const prices = [
+      ...bars.flatMap((bar) => [bar.low, bar.high]),
+      ...available.flatMap((model) => model.points.flatMap((p) => [p.q10 ?? p.q50, p.q50, p.q90 ?? p.q50])),
+      ...actualPoints.map((point) => point?.close ?? point),
+    ].filter((price) => price != null).map(Number).filter(Number.isFinite);
+    const comparisonScale = { minP: Math.min(...prices), maxP: Math.max(...prices), horizon };
+    const groups = layout.value === 'separate' ? visible.map((model) => [model]) : [visible];
+    for (const group of groups) {
+      const [primary] = group;
+      const canvas = document.createElement('canvas');
+      canvas.className = 'ci-fc-preview-canvas';
+      canvas.style.cssText = 'display:block;width:100%;height:280px;cursor:crosshair';
+      canvas.setAttribute('aria-label', group.map((model) => model.modelName || model.modelId).join(', '));
+      if (layout.value === 'separate') {
+        const heading = document.createElement('h3');
+        heading.textContent = primary.modelName || primary.modelId;
+        heading.dir = 'auto';
+        heading.style.color = primary.color;
+        plots.append(heading);
+      }
+      plots.append(canvas);
+      panels.push({ canvas, payload: {
+        points: primary.points, selectedChartModelId: primary.modelId, primaryLineColor: primary.color,
+        modelTrajectories: group, actualPoints, comparisonScale, renderMode: 'FAN_CHART',
+      } });
+      canvas.addEventListener('pointermove', (event) => {
+        const geometry = canvas.__ciLayout;
+        if (!geometry) return;
+        const x = event.clientX - canvas.getBoundingClientRect().left - geometry.padL;
+        const slot = Math.floor(x / geometry.slotW);
+        hover = slot >= 0 && slot < geometry.totalSlots ? slot : null;
+        if (frame === null) frame = requestAnimationFrame(draw);
+      });
+      canvas.addEventListener('pointerleave', () => {
+        hover = null;
+        if (frame === null) frame = requestAnimationFrame(draw);
+      });
+    }
+    draw();
+  }
+
+  layout.addEventListener('change', refresh);
+  history.addEventListener('change', refresh);
+  zoom.addEventListener('change', refresh);
+  container.addEventListener('change', (event) => {
+    const index = event.target.dataset.compareModel;
+    if (index === undefined) return;
+    const model = models[Number(index)];
+    if (event.target.checked) selected.add(model.modelId);
+    else selected.delete(model.modelId);
+    refresh();
+  });
+  container.addEventListener('click', (event) => {
+    const command = event.target.closest('[data-compare-command]')?.dataset.compareCommand;
+    if (command === undefined) return;
+    selected.clear();
+    if (command === 'all') available.forEach((model) => selected.add(model.modelId));
+    else if (command !== 'none') selected.add(models[Number(command)].modelId);
+    refresh();
+  });
+  refresh();
 }
 
 // Legacy renderForecastStudioView removed in Phase 3 (v1.47.38); New Forecast Studio in app.js consumes shared panels below directly.
