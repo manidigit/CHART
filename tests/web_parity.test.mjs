@@ -6426,3 +6426,19 @@ test('FORECAST-OOS-PAIRING-01: every model uses the scheduled holdout and its ma
   assert.equal(missing.holdoutCount, 2);
   assert.equal(missing.holdout.length, 0);
 });
+
+test('FORECAST-SIMPLE-01: default route starts with user actions and reports directions and ranges separately', async () => {
+  const { summarizeForecastForReader } = await import('../host_subdomain/assets/js/views/forecastView.js');
+  const source = await readFile(new URL('../host_subdomain/assets/js/app.js', import.meta.url), 'utf8');
+  const simple = source.slice(source.indexOf('function renderSimpleForecast'), source.indexOf('function renderForecastWorkspaceContent'));
+  assert.ok(simple.includes('Run & Save') && simple.includes('Compare') && simple.includes('Archive'));
+  assert.doesNotMatch(simple, /record-selected-forecast-models|record-forecast-snapshot|Research/);
+  assert.match(source, /let showAdvancedForecast = false/);
+  const points = [102, 100, 103].map((q50, i) => ({ q50, q10: q50 - 1, q90: q50 + 1, openTimeUtcMs: (i+1)*1000 }));
+  const actual = [101, 102, 103].map((close, i) => ({ close, open_time_utc_ms: (i+1)*1000 }));
+  assert.deepEqual(summarizeForecastForReader(points, actual, 100), {
+    count: 3, directionHits: 2, rangeCount: 3, rangeHits: 2, overallTrend: true,
+  });
+  assert.equal(summarizeForecastForReader(points, [actual[0], null, actual[2]], 100).count, 1);
+  assert.equal(summarizeForecastForReader(points, [actual[1], actual[2]], 100).count, 0);
+});

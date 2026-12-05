@@ -1077,18 +1077,64 @@ function renderFallbackErrorBoundary(err) {
   `;
 }
 
+
+let showAdvancedForecast = false;
+
+function renderSimpleForecast(activeTab, isFa, choices) {
+  const label = (fa, en) => isFa ? fa : en;
+  const archive = state.forecastStudioTab === 'ledger';
+  const recent = lastForecastSession?.token === localStorage.getItem('ci_session_token') ? lastForecastSession.session : null;
+  const session = recent?.symbol === activeTab?.symbolCode && recent?.timeframe === activeTab?.timeframe &&
+    recent?.provider === (activeTab?.provider || 'tvdatafeed') ? recent : null;
+  const selectedModel = state.chartPreferences.forecastSimpleModel || 'all';
+  const horizon = Number(state.chartPreferences.forecastSimpleHorizon || 15);
+  return `
+    <section class="ci-forecast-studio" data-forecast-simple>
+      <div class="ci-fc-card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
+        <strong class="ltr-num">${escapeHtml(activeTab?.symbolCode || '')} · ${escapeHtml(activeTab?.timeframe || '')}</strong>
+        <label style="display:grid;gap:4px">${label('مدل','Model')}
+          <select data-action="set-simple-forecast-model" aria-label="${label('مدل','Model')}" ${forecastSessionStage ? 'disabled' : ''}>
+            <option value="all">${label('همهٔ مدل‌ها برای مقایسه','All models for comparison')}</option>
+            ${choices.map(({id,name}) => `<option value="${escapeHtml(id)}" ${id === selectedModel ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}
+          </select>
+        </label>
+        <label style="display:grid;gap:4px">${label('چند کندل جلوتر؟','Candles ahead')}
+          <select data-action="set-simple-forecast-horizon" ${forecastSessionStage ? 'disabled' : ''}>
+            ${[15,30,60].map((n) => `<option value="${n}" ${n === horizon ? 'selected' : ''}>${n}</option>`).join('')}
+          </select>
+        </label>
+        <button type="button" class="btn btn-primary" data-action="run-save-forecast-session" ${!activeTab || forecastSessionStage || pendingForecastSession ? 'disabled' : ''}>${label('اجرا و ذخیره','Run & Save')}</button>
+        <button type="button" class="chip ${!archive ? 'active' : ''}" data-action="set-forecast-subtab" data-tab="overview">${label('مقایسه','Compare')}</button>
+        <button type="button" class="chip ${archive ? 'active' : ''}" data-action="set-forecast-subtab" data-tab="ledger">${label('آرشیو','Archive')}</button>
+        <button type="button" class="chip" data-action="set-forecast-ux-mode" data-ux-mode="research">${label('پیشرفته','Advanced')}</button>
+        ${forecastSessionStage === 'preparing' ? `<button type="button" class="chip" data-action="cancel-forecast-session">${label('لغو','Cancel')}</button>` : ''}
+        ${pendingForecastSession && !forecastSessionStage ? `<button type="button" class="chip" data-action="retry-save-forecast-session">${label('تلاش دوباره برای ذخیره','Retry Save')}</button>` : ''}
+        <span role="status" data-forecast-session-status>${escapeHtml(forecastSessionMessage)}</span>
+      </div>
+      ${archive ? '<div data-forecast-session-archive></div>' : session
+        ? '<div data-simple-forecast-comparison></div>'
+        : `<div class="ci-fc-card"><p>${label('بازهٔ زمانی را از بالای صفحه انتخاب کن، سپس «اجرا و ذخیره» را بزن.', 'Choose the timeframe at the top, then select Run & Save.')}</p></div>`}
+    </section>`;
+}
+
 function renderForecastWorkspaceContent(activeTab) {
   restorePendingForecastSession(localStorage.getItem('ci_session_token'));
   const isFa = i18n.getCurrentLanguage() === 'fa';
   defaultForecastRegistry.applyConfig(state.chartPreferences.forecastPluginConfig);
   const activeCode = activeTab?.symbolCode || state.symbols.find((s) => s.inWatchlist)?.symbolCode || 'SPOTBRENT';
   const decimals = Number(activeTab?.decimals || 2);
-  const forecastUxMode =
-    (state.forecastUxMode || state.chartPreferences?.forecastUxMode || 'simple') === 'research'
-      ? 'research'
-      : 'simple';
+  const forecastUxMode = showAdvancedForecast ? 'research' : 'simple';
   const currentModel = String(activeTab?.structuralForecastModel || 'structural_wave_js');
   const nativeModelChoices = defaultForecastRegistry.list();
+  if (forecastUxMode === 'simple') {
+    return renderSimpleForecast(activeTab, isFa, [
+      { id: 'structural_wave_js', name: 'Structural JS' },
+      { id: 'smc_prediction_js', name: 'SMC' },
+      { id: 'empirical_analogs', name: isFa ? 'الگوهای تاریخی' : 'Historical Analogs' },
+      { id: 'ensemble', name: isFa ? 'ترکیب مدل‌ها' : 'Ensemble' },
+      ...nativeModelChoices.filter((model) => model.enabled && Number(model.weight) > 0),
+    ]);
+  }
   const nativeModelButtons = [
     { id: 'smc_prediction_js', name: isFa ? 'موتور نقدینگی SMC' : 'SMC Prediction Engine', enabled: true, weight: 1, experimentalOnly: false },
     { id: 'AUTO', name: isFa ? 'خودکار (بهترین OOS)' : 'Auto (OOS Best)', enabled: true, weight: 1, experimentalOnly: false },
@@ -1587,9 +1633,19 @@ export function renderApp() {
           );
         }
       }
+      const simpleForecast = Boolean(document.querySelector('[data-forecast-simple]'));
+      const simpleChart = document.querySelector('[data-simple-forecast-comparison]');
+      if (simpleChart && lastForecastSession?.session) {
+        const session = lastForecastSession.session;
+        mountForecastComparison(simpleChart, {
+          result: { modelTrajectories: session.runs, anchorClose: session.anchorClose, anchorOpenTimeUtcMs: session.anchorOpenTimeUtcMs },
+          candles: session.snapshot.candles, decimals: studioDecimals, isDark: studioIsDark,
+          isFa: i18n.getCurrentLanguage() === 'fa', compact: true,
+        });
+      }
       mountForecastSessionArchive(document.querySelector('[data-forecast-session-archive]'), {
         isFa: i18n.getCurrentLanguage() === 'fa', isDark: studioIsDark,
-        readArchive: readForecastArchive, readCandles: readForecastSessionCandles,
+        readArchive: readForecastArchive, readCandles: readForecastSessionCandles, compact: simpleForecast,
       });
       const comparisonResult = state._lastForecastResult;
       mountForecastComparison(document.querySelector('[data-forecast-comparison]'), {
@@ -3324,6 +3380,8 @@ document.addEventListener('click', async (e) => {
       renderApp();
       return;
     }
+    const simple = Boolean(document.querySelector('[data-forecast-simple]'));
+    const modelId = simple ? document.querySelector('[data-action="set-simple-forecast-model"]')?.value || 'all' : 'all';
     const note = document.querySelector('[data-forecast-session-note]')?.value.trim().slice(0, 500) || '';
     if (!retry) {
       const attempt = ++forecastSessionAttempt;
@@ -3347,7 +3405,7 @@ document.addEventListener('click', async (e) => {
     try {
       if (!retry) {
         const horizon = Number(activeTab.structuralForecastHorizonBars || state.chartPreferences.structuralForecastHorizonBars || activeTab.forecastHorizonBars || 30);
-        const session = createLiveForecastSession(activeTab, horizon, note);
+        const session = createLiveForecastSession(activeTab, simple ? Number(state.chartPreferences.forecastSimpleHorizon || 15) : horizon, note, Date.now(), modelId);
         if (!session) throw new Error('DATA_NOT_READY');
         pendingForecastSession = { token, session };
         lastForecastSession = pendingForecastSession;
@@ -3359,6 +3417,10 @@ document.addEventListener('click', async (e) => {
       if (pendingForecastSession?.session === session) {
         pendingForecastSession = null;
         persistPendingForecastSession(null);
+      }
+      if (simple && getActiveTab() === activeTab && localStorage.getItem('ci_session_token') === token) {
+        state.forecastStudioTab = 'overview';
+        lastForecastSession = { token, session };
       }
       const successes = session.runs.filter((run) => run.status === 'SUCCESS').length;
       forecastSessionMessage = isFa
@@ -3842,6 +3904,7 @@ document.addEventListener('click', async (e) => {
       });
   } else if (action === 'set-forecast-ux-mode') {
     const nextMode = el.getAttribute('data-ux-mode') === 'research' ? 'research' : 'simple';
+    showAdvancedForecast = nextMode === 'research';
     state.forecastUxMode = nextMode;
     state.chartPreferences.forecastUxMode = nextMode;
     if (nextMode === 'simple') {
@@ -4765,6 +4828,12 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const el = e.target;
   const action = el.getAttribute('data-action');
+  if (action === 'set-simple-forecast-model' || action === 'set-simple-forecast-horizon') {
+    if (action === 'set-simple-forecast-model') state.chartPreferences.forecastSimpleModel = el.value;
+    else state.chartPreferences.forecastSimpleHorizon = [15, 30, 60].includes(Number(el.value)) ? Number(el.value) : 15;
+    savePreferences();
+    return;
+  }
   if (action === 'set-forecast-model-param') {
     const modelId = String(el.getAttribute('data-model-id') || '');
     const paramKey = String(el.getAttribute('data-param-key') || '');

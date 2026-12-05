@@ -388,7 +388,7 @@ export function renderForecastStudioFanCanvas(
   const xOf = (idx) => padL + (idx + 0.5) * slotW;
   const yOf = (price) => padT + ((maxP - price) / Math.max(1e-8, maxP - minP)) * plotH;
 
-  const lastPtForAxis = pts.length > 0 ? pts[pts.length - 1] : null;
+  const lastPtForAxis = pts.length > 0 && !forecast?.compact ? pts[pts.length - 1] : null;
   let q90Y = lastPtForAxis ? Math.max(padT + 10, Math.min(padT + plotH - 34, yOf(lastPtForAxis.q90))) : null;
   let q50Y = lastPtForAxis ? Math.max(padT + 25, Math.min(padT + plotH - 19, yOf(lastPtForAxis.q50))) : null;
   let q10Y = lastPtForAxis ? Math.max(padT + 40, Math.min(padT + plotH - 4, yOf(lastPtForAxis.q10))) : null;
@@ -481,7 +481,7 @@ export function renderForecastStudioFanCanvas(
     const dividerX = padL + hist.length * slotW;
 
     // Fan clouds (FAN_CHART or HYBRID)
-    if (mode === RENDER_MODES.FAN_CHART || mode === RENDER_MODES.HYBRID) {
+    if (!forecast?.compact && (mode === RENDER_MODES.FAN_CHART || mode === RENDER_MODES.HYBRID)) {
       ctx.fillStyle = useCoord
         ? isDark
           ? 'rgba(168, 85, 247, 0.14)'
@@ -510,7 +510,7 @@ export function renderForecastStudioFanCanvas(
     }
 
     // Optional quantile envelope bars derived strictly from q25..q75 and q50 (no synthetic wicks/waves)
-    if (mode === RENDER_MODES.GHOST_CANDLES || mode === RENDER_MODES.HYBRID) {
+    if (!forecast?.compact && (mode === RENDER_MODES.GHOST_CANDLES || mode === RENDER_MODES.HYBRID)) {
       let prevMed = Number(hist[hist.length - 1].close);
       pts.forEach((p, idx) => {
         const x = xOf(hist.length + idx);
@@ -666,7 +666,8 @@ export function renderForecastStudioFanCanvas(
       ctx.fillText(labelTxt, gutterX + 5, yPos + 1);
       ctx.restore();
     };
-    drawGutterBadge(
+    if (!forecast?.compact) {
+      drawGutterBadge(
       `q90 ${PriceFormatter.formatPrice(lastPt.q90, decimals)}`,
       q90Y,
       useCoord ? '#C084FC' : '#0284C7',
@@ -684,6 +685,7 @@ export function renderForecastStudioFanCanvas(
       useCoord ? '#C084FC' : '#0284C7',
       isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(2, 132, 199, 0.11)'
     );
+    }
   }
 
   // Interactive Hover Crosshair + Floating HUD Tooltip (Studio & Replay)
@@ -780,7 +782,7 @@ export function renderForecastStudioFanCanvas(
       }
     }
 
-    if (hudLines.length > 0) {
+    if (hudLines.length > 0 && !forecast?.compact) {
       ctx.font = '600 10.5px "JetBrains Mono", monospace';
       let maxTw = 0;
       for (const line of hudLines) {
@@ -902,7 +904,7 @@ export function bindForecastCanvasHover(
 
 
 
-export function createLiveForecastSession(activeTab, horizon, note, now = Date.now()) {
+export function createLiveForecastSession(activeTab, horizon, note, now = Date.now(), selectedModel = 'all') {
   const { symbolCode, provider = 'tvdatafeed', timeframe } = activeTab;
   const closed = (candles, tf) => structuredClone((candles || []).filter((candle) =>
     candle.is_closed !== false && PriceFormatter.isCandleClosed(
@@ -928,12 +930,12 @@ export function createLiveForecastSession(activeTab, horizon, note, now = Date.n
   });
   if (result.status === FORECAST_STATUS.DATA_NOT_READY) return null;
 
-  const runs = (result.modelTrajectories || []).map((run) => {
+  const runs = (result.modelTrajectories || []).filter((run) => selectedModel === 'all' || run.modelId === selectedModel).map((run) => {
     const status = run.status === MODEL_EXECUTION_STATUS.SUCCESS && run.points?.length === result.horizonBars
       ? 'SUCCESS' : String(run.status).startsWith('SKIPPED') ? 'SKIPPED' : 'FAILED';
     const points = status === 'SUCCESS' ? run.points : [];
     return {
-      modelId: run.modelId, version: run.modelVersion, status, reason: status === 'SUCCESS' ? null :
+      modelId: run.modelId, modelName: run.modelName || run.modelId, version: run.modelVersion, status, reason: status === 'SUCCESS' ? null :
         (run.reason || 'Model did not produce a complete path'), inputHash: result.inputHash,
       governance: run.governanceTier || null, pathSemantics: run.pathSemantics || null,
       points, forecastHash: status === 'SUCCESS' ? sha256Hex(canonicalJson(points)) : null,
@@ -981,7 +983,7 @@ export function alignForecastSessionActuals(session, candles, now = Date.now()) 
   return { actualPoints, count, status: gap ? 'DATA_GAP' : count === horizonBars ? 'COMPLETE' : count ? 'PARTIAL' : 'PENDING' };
 }
 
-export function mountForecastSessionArchive(container, { isFa, isDark, readArchive, readCandles }) {
+export function mountForecastSessionArchive(container, { isFa, isDark, readArchive, readCandles, compact = false }) {
   if (!container) return;
   const label = (fa, en) => isFa ? fa : en;
   let page = 0;
@@ -1028,7 +1030,7 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
       result: { modelTrajectories: session.runs, actualPoints: observed?.actualPoints,
         anchorClose: session.anchorClose, anchorOpenTimeUtcMs: session.anchorOpenTimeUtcMs },
       candles: session.snapshot.candles,
-      decimals: 2, isDark, isFa,
+      decimals: 2, isDark, isFa, compact,
     });
   }
 
@@ -1048,6 +1050,7 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
         session = data.session;
         observed = null;
         showSession();
+        if (compact) actual.click();
       } else if (command === 'actual' && session) {
         const candles = await readCandles(session, controller.signal);
         if (!current()) return;
@@ -1150,10 +1153,40 @@ export function analyzeComparableForecastPaths({ models, actualPoints = [], anch
   return { version: PATH_SIMILARITY.version, clusters, widest, accuracy, observedBars, horizon: clock.length };
 }
 
-export function mountForecastComparison(container, { result, candles, decimals, isDark, isFa }) {
+export function summarizeForecastForReader(points, actual, anchorClose) {
+  let predictedPrevious = Number(anchorClose);
+  let actualPrevious = Number(anchorClose);
+  let count = 0;
+  let directionHits = 0;
+  let rangeCount = 0;
+  let rangeHits = 0;
+  for (const [index, point] of points.entries()) {
+    const candle = actual[index];
+    const expectedTime = Number(point?.openTimeUtcMs ?? point?.open_time_utc_ms);
+    const actualTime = Number(candle?.openTimeUtcMs ?? candle?.open_time_utc_ms);
+    const predicted = Number(point?.q50);
+    const close = Number(candle?.close);
+    if (!expectedTime || expectedTime !== actualTime || ![predicted, close, predictedPrevious, actualPrevious].every((n) => Number.isFinite(n) && n > 0)) break;
+    count++;
+    if (Math.sign(predicted - predictedPrevious) === Math.sign(close - actualPrevious)) directionHits++;
+    if (Number.isFinite(point.q10) && Number.isFinite(point.q90) && point.q10 <= point.q90) {
+      rangeCount++;
+      if (close >= point.q10 && close <= point.q90) rangeHits++;
+    }
+    predictedPrevious = predicted;
+    actualPrevious = close;
+  }
+  const overallTrend = count ? Math.sign(predictedPrevious - anchorClose) === Math.sign(actualPrevious - anchorClose) : null;
+  return { count, directionHits, rangeCount, rangeHits, overallTrend };
+}
+
+export function mountForecastComparison(container, { result, candles, decimals, isDark, isFa, compact = false }) {
   if (!container) return;
+  const shortNames = { structural_wave_js: 'Structural JS', smc_prediction_js: 'SMC', empirical_analogs: isFa ? 'الگوهای تاریخی' : 'Historical Analogs',
+    naive_persistence: isFa ? 'خط مبنا' : 'Baseline', ensemble: isFa ? 'ترکیب مدل‌ها' : 'Ensemble' };
   const models = (result?.modelTrajectories || []).map((model) => ({
     ...model,
+    modelName: compact ? (shortNames[model.modelId] || model.modelName || model.modelId.replaceAll('_', ' ')) : model.modelName,
     color: MODEL_OVERLAY_COLORS[model.modelId] || `hsl(${Array.from(model.modelId).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 360, 0)} 68% 48%)`,
   }));
   const canPlot = (model) => model.status === MODEL_EXECUTION_STATUS.SUCCESS && model.points?.length > 0;
@@ -1163,7 +1196,7 @@ export function mountForecastComparison(container, { result, candles, decimals, 
   const button = (action, text) => `<button type="button" class="chip" data-compare-command="${action}">${text}</button>`;
   container.innerHTML = `
     <section class="ci-fc-card" aria-label="${label('مقایسه مدل‌ها', 'Compare models')}">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <div data-compare-options style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
         ${button('all', label('انتخاب همه', 'Select all'))}
         ${button('none', label('انتخاب هیچ', 'Select none'))}
         <label>${label('چیدمان', 'Layout')}
@@ -1176,7 +1209,7 @@ export function mountForecastComparison(container, { result, candles, decimals, 
           <select data-compare-history><option>48</option><option>24</option><option>12</option></select>
         </label>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-block:8px">
+      <div data-compare-models style="display:flex;flex-wrap:wrap;gap:8px;margin-block:8px">
         ${models.map((model, index) => `
           <div class="chip">
             <label>
@@ -1199,7 +1232,23 @@ export function mountForecastComparison(container, { result, candles, decimals, 
   const layout = container.querySelector('[data-compare-layout]');
   const history = container.querySelector('[data-compare-history]');
   const zoom = container.querySelector('[data-compare-zoom]');
-  const selected = new Set(available.map((model) => model.modelId));
+  const shortlist = ['structural_wave_js', 'smc_prediction_js', 'empirical_analogs'];
+  const featured = compact ? available.filter((model) => shortlist.includes(model.modelId)).slice(0, 3) : available;
+  const selected = new Set((featured.length ? featured : available.slice(0, compact ? 3 : available.length)).map((model) => model.modelId));
+  const legend = document.createElement('div');
+  if (compact) {
+    legend.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;padding:8px 0';
+    const panel = container.querySelector('section');
+    const chart = plots.parentElement;
+    panel.prepend(legend, chart, readout, analysisPanel);
+    const picker = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = label('انتخاب خطوط نمودار', 'Choose chart lines');
+    picker.append(summary, container.querySelector('[data-compare-models]'));
+    panel.append(picker);
+    container.querySelector('[data-compare-options]').style.display = 'none';
+    zoom.parentElement.style.display = 'none';
+  }
   const historyCandles = Array.isArray(candles) ? candles : [];
   const actualPoints = Array.isArray(result?.actualPoints) ? result.actualPoints : [];
   const horizon = Math.max(actualPoints.length, ...available.map((model) => model.points.length));
@@ -1246,7 +1295,7 @@ export function mountForecastComparison(container, { result, candles, decimals, 
     hover = null;
     panels = [];
     plots.replaceChildren();
-    const evidence = analyzeComparableForecastPaths({ models: visible, actualPoints, anchorClose, atrAtAnchor });
+    const evidence = compact ? null : analyzeComparableForecastPaths({ models: visible, actualPoints, anchorClose, atrAtAnchor });
     const details = evidence?.widest ? `
       <details>
         <summary>${label('شباهت مسیر مدل‌ها', 'Model path similarity')}</summary>
@@ -1274,7 +1323,36 @@ export function mountForecastComparison(container, { result, candles, decimals, 
           </tbody></table>
         </div>
       </details>` : actualPoints.some(Boolean) ? `<p>${label('برای سنجش مسیر، دست‌کم سه کندل واقعیِ پیوسته لازم است.', 'Path scoring requires at least three contiguous observed candles.')}</p>` : '';
-    analysisPanel.innerHTML = details + scores;
+    analysisPanel.innerHTML = compact ? '' : details + scores;
+    if (compact) {
+      legend.replaceChildren();
+      for (const model of visible) {
+        const name = document.createElement('span');
+        name.style.color = model.color;
+        name.style.fontWeight = '700';
+        name.textContent = '━ ' + model.modelName;
+        legend.append(name);
+      }
+      if (actualPoints.some(Boolean)) {
+        const actualName = document.createElement('strong');
+        actualName.textContent = label('━ قیمت واقعی', '━ Actual price');
+        legend.append(actualName);
+      }
+      const summaries = visible.map((model) => summarizeForecastForReader(model.points, actualPoints, anchorClose));
+      analysisPanel.innerHTML = summaries.some((item) => item.count) ? `
+        <div style="overflow-x:auto"><table class="ci-fc-table"><thead><tr>
+          ${[label('مدل','Model'), label('جهت کندل درست','Correct directions'), label('قیمت داخل بازه','Inside predicted range'),
+            label('روند کلی درست؟','Overall trend correct?'), label('امتیاز جهت','Direction score')].map((title) => `<th>${title}</th>`).join('')}
+        </tr></thead><tbody>${summaries.map((item, index) => `<tr>
+          <td><strong style="color:${visible[index].color}">${escapeHtml(visible[index].modelName)}</strong></td>
+          <td>${item.count ? `${item.directionHits}/${item.count}` : '—'}</td>
+          <td>${item.rangeCount ? `${item.rangeHits}/${item.rangeCount}` : '—'}</td>
+          <td>${item.overallTrend === null ? '—' : item.overallTrend ? label('بله','Yes') : label('خیر','No')}</td>
+          <td>${item.count ? `${Math.round(100 * item.directionHits / item.count)}٪` : '—'}</td>
+        </tr>`).join('')}</tbody></table></div>
+        <p>${label('امتیاز جهت یعنی درصد کندل‌هایی که جهت حرکتشان درست پیش‌بینی شده است.', 'Direction score is the percentage of candles whose direction was predicted correctly.')}</p>`
+        : `<p>${label('برای دیدن نتیجه، جلسهٔ ذخیره‌شده را از آرشیو باز کن.', 'Open the saved session from Archive to check the result.')}</p>`;
+    }
     plots.style.width = `${Number(zoom.value) * 100}%`;
     plots.style.minWidth = '320px';
     for (const input of container.querySelectorAll('[data-compare-model]')) {
@@ -1288,7 +1366,7 @@ export function mountForecastComparison(container, { result, candles, decimals, 
     }
     const prices = [
       ...bars.flatMap((bar) => [bar.low, bar.high]),
-      ...available.flatMap((model) => model.points.flatMap((p) => [p.q10 ?? p.q50, p.q50, p.q90 ?? p.q50])),
+      ...(compact ? visible : available).flatMap((model) => model.points.flatMap((p) => compact ? [p.q50] : [p.q10 ?? p.q50, p.q50, p.q90 ?? p.q50])),
       ...actualPoints.map((point) => point?.close ?? point),
     ].filter((price) => price != null).map(Number).filter(Number.isFinite);
     const comparisonScale = { minP: Math.min(...prices), maxP: Math.max(...prices), horizon };
@@ -1309,7 +1387,7 @@ export function mountForecastComparison(container, { result, candles, decimals, 
       plots.append(canvas);
       panels.push({ canvas, payload: {
         points: primary.points, selectedChartModelId: primary.modelId, primaryLineColor: primary.color,
-        modelTrajectories: group, actualPoints, comparisonScale, divergenceIndex: evidence?.widest?.spreadAtr > 0 ? evidence.widest.index : null, renderMode: 'FAN_CHART',
+        modelTrajectories: group, actualPoints, comparisonScale, compact, divergenceIndex: !compact && evidence?.widest?.spreadAtr > 0 ? evidence.widest.index : null, renderMode: 'FAN_CHART',
       } });
       canvas.addEventListener('pointermove', (event) => {
         const geometry = canvas.__ciLayout;
