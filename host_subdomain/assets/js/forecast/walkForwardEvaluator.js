@@ -302,6 +302,20 @@ function scoreWindow(clean, originIdx, traj, horizon) {
  * Rev 2.1 Disjoint 4-Way Nested Walk-Forward Evaluator.
  * Strictly separates Train -> Val (Model Selection & Weight Freeze) -> Cal (Conformal & Temp) -> Outer (OOS Gate).
  */
+export function pairOuterForecastWindows(origins, modelRecords, baselineRecords) {
+  const modelByOrigin = new Map(modelRecords.map((record) => [record.origin, record]));
+  const baselineByOrigin = new Map(baselineRecords.map((record) => [record.origin, record]));
+  const holdoutCount = Math.ceil(origins.length * 0.2);
+  const holdoutOrigins = new Set(holdoutCount ? origins.slice(-holdoutCount) : []);
+  const pairs = origins.flatMap((origin) => {
+    const model = modelByOrigin.get(origin);
+    const baseline = baselineByOrigin.get(origin);
+    return model && baseline ? [{ model, baseline }] : [];
+  });
+  const holdout = pairs.filter(({ model }) => holdoutOrigins.has(model.origin));
+  return { pairs, holdout, holdoutCount };
+}
+
 export function evaluateWalkForward(candles, registry, options = {}) {
   const horizon = clampHorizonBars(options.horizonBars ?? options.evalHorizon ?? 10);
   const clean = Array.isArray(candles)
@@ -502,7 +516,6 @@ export function evaluateWalkForward(candles, registry, options = {}) {
         widthPctSum: 0,
         dirCount: 0,
         windows: 0,
-        wisSeries: [],
         errSeries: [],
         pqScoreSum: 0,
         turnAgreeSum: 0,
@@ -520,7 +533,7 @@ export function evaluateWalkForward(candles, registry, options = {}) {
     return accs.get(id);
   };
 
-  const recordPathQualityToAcc = (acc, pq, regimeTag = 'UNKNOWN', winMetric = null) => {
+  const recordPathQualityToAcc = (acc, pq, regimeTag, winMetric, origin) => {
     if (!pq) return;
     acc.pqScoreSum += Number(pq.pathQualityScore || 0);
     acc.turnAgreeSum += Number(pq.turningPointAgreementPct || 0);
@@ -534,6 +547,7 @@ export function evaluateWalkForward(candles, registry, options = {}) {
     if (pq.behaviorMatch) acc.behaviorMatchCount++;
     if (winMetric) {
       acc.windowRecords.push({
+        origin,
         regime: regimeTag,
         mae: winMetric.maeMean,
         wis: winMetric.wisMean,
@@ -579,9 +593,9 @@ export function evaluateWalkForward(candles, registry, options = {}) {
     naiveAcc.widthPctSum += naiveWin.widthPctMean;
     if (naiveWin.dirOk) naiveAcc.dirCount++;
     naiveAcc.windows++;
-    naiveAcc.wisSeries.push(naiveWin.wisMean);
+
     naiveAcc.errSeries.push(clean[origin + horizon].close - naiveTraj[horizon - 1].q50);
-    recordPathQualityToAcc(naiveAcc, naiveWin.pathQuality, windowRegime, naiveWin);
+    recordPathQualityToAcc(naiveAcc, naiveWin.pathQuality, windowRegime, naiveWin, origin);
 
     const { ensTraj, outputs } = runEnsembleAtOrigin(slice, feats);
     const calEnsTraj = ensTraj.map((q, h) =>
@@ -598,9 +612,9 @@ export function evaluateWalkForward(candles, registry, options = {}) {
     ensAcc.widthPctSum += ensWin.widthPctMean;
     if (ensWin.dirOk) ensAcc.dirCount++;
     ensAcc.windows++;
-    ensAcc.wisSeries.push(ensWin.wisMean);
+
     ensAcc.errSeries.push(clean[origin + horizon].close - calEnsTraj[horizon - 1].q50);
-    recordPathQualityToAcc(ensAcc, ensWin.pathQuality, windowRegime, ensWin);
+    recordPathQualityToAcc(ensAcc, ensWin.pathQuality, windowRegime, ensWin, origin);
 
     for (const { plugin } of valModels) {
       if (plugin.id === 'naive_persistence') continue;
@@ -620,9 +634,9 @@ export function evaluateWalkForward(candles, registry, options = {}) {
       acc.widthPctSum += w.widthPctMean;
       if (w.dirOk) acc.dirCount++;
       acc.windows++;
-      acc.wisSeries.push(w.wisMean);
+
       acc.errSeries.push(clean[origin + horizon].close - calTraj[horizon - 1].q50);
-      recordPathQualityToAcc(acc, w.pathQuality, windowRegime, w);
+      recordPathQualityToAcc(acc, w.pathQuality, windowRegime, w, origin);
     }
 
     if (includeAux) {
@@ -646,25 +660,20 @@ export function evaluateWalkForward(candles, registry, options = {}) {
         acc.widthPctSum += w.widthPctMean;
         if (w.dirOk) acc.dirCount++;
         acc.windows++;
-        acc.wisSeries.push(w.wisMean);
+
         acc.errSeries.push(clean[origin + horizon].close - calTraj[horizon - 1].q50);
-        recordPathQualityToAcc(acc, w.pathQuality, windowRegime, w);
+        recordPathQualityToAcc(acc, w.pathQuality, windowRegime, w, origin);
       }
     }
   }
 
   const lastPrice = Math.max(1e-6, clean[clean.length - 1].close);
   const naiveAcc = accs.get('naive_persistence');
-  const naiveMae = Math.max(1e-9, naiveAcc.maeSum / Math.max(1, naiveAcc.windows));
   const naiveWis = Math.max(1e-9, naiveAcc.wisSum / Math.max(1, naiveAcc.windows));
 
-  const buildRegimeAndHoldoutDiagnostics = (acc, naiveRefAcc) => {
-    const recs = Array.isArray(acc.windowRecords) ? acc.windowRecords : [];
-    const naiveRecs = Array.isArray(naiveRefAcc?.windowRecords) ? naiveRefAcc.windowRecords : [];
+  const buildRegimeAndHoldoutDiagnostics = ({ pairs, holdout, holdoutCount }) => {
     const regimeMap = new Map();
-    for (let i = 0; i < recs.length; i++) {
-      const r = recs[i];
-      const nr = naiveRecs[i];
+    for (const { model: r, baseline: nr } of pairs) {
       const key = r.regime || 'UNKNOWN';
       if (!regimeMap.has(key)) {
         regimeMap.set(key, {
@@ -681,9 +690,9 @@ export function evaluateWalkForward(candles, registry, options = {}) {
       const g = regimeMap.get(key);
       g.windows++;
       g.maeSum += r.mae;
-      g.naiveMaeSum += nr ? nr.mae : r.mae;
+      g.naiveMaeSum += nr.mae;
       g.wisSum += r.wis;
-      g.naiveWisSum += nr ? nr.wis : r.wis;
+      g.naiveWisSum += nr.wis;
       g.cov80Sum += r.cov80;
       g.pqSum += r.pathQualityScore;
     }
@@ -709,34 +718,33 @@ export function evaluateWalkForward(candles, registry, options = {}) {
         ? regimeBreakdown.slice().sort((a, b) => b.rMae - a.rMae || a.pathQualityScore - b.pathQualityScore)[0]
         : null;
 
-    // Final Untouched Holdout slice (last 20% of outer OOS windows, minimum 1 window when k > 0)
-    const holdoutCount = recs.length > 0 ? Math.max(1, Math.ceil(recs.length * 0.2)) : 0;
-    const holdoutSlice = holdoutCount > 0 ? recs.slice(-holdoutCount) : [];
-    const naiveHoldoutSlice = holdoutCount > 0 ? naiveRecs.slice(-holdoutCount) : [];
-    let finalHoldoutSummary = null;
-    if (holdoutSlice.length > 0) {
-      const hMae = holdoutSlice.reduce((s, x) => s + x.mae, 0) / holdoutSlice.length;
-      const hNaiveMae = Math.max(
-        1e-9,
-        naiveHoldoutSlice.reduce((s, x) => s + x.mae, 0) / Math.max(1, naiveHoldoutSlice.length)
-      );
-      const hWis = holdoutSlice.reduce((s, x) => s + x.wis, 0) / holdoutSlice.length;
-      const hNaiveWis = Math.max(
-        1e-9,
-        naiveHoldoutSlice.reduce((s, x) => s + x.wis, 0) / Math.max(1, naiveHoldoutSlice.length)
-      );
-      const hCov80 = holdoutSlice.reduce((s, x) => s + x.cov80, 0) / holdoutSlice.length;
-      const hPq = holdoutSlice.reduce((s, x) => s + x.pathQualityScore, 0) / holdoutSlice.length;
-      finalHoldoutSummary = {
-        holdoutWindows: holdoutSlice.length,
-        windowCount: holdoutSlice.length,
-        rMae: Number((hMae / hNaiveMae).toFixed(4)),
-        wis: Number(hWis.toFixed(4)),
-        wisRatio: Number((hWis / hNaiveWis).toFixed(4)),
-        coverage80Pct: Number(hCov80.toFixed(1)),
-        pathQualityScore: Number(hPq.toFixed(1)),
-        beatsBaselineInHoldout: hMae < hNaiveMae && hWis < hNaiveWis,
-      };
+    const successfulHoldoutCount = holdout.length;
+    const finalHoldoutSummary = holdoutCount > 0 ? {
+      holdoutWindows: successfulHoldoutCount,
+      windowCount: successfulHoldoutCount,
+      scheduledWindows: holdoutCount,
+      unpairedWindows: holdoutCount - successfulHoldoutCount,
+      rMae: null,
+      wis: null,
+      wisRatio: null,
+      coverage80Pct: null,
+      pathQualityScore: null,
+      beatsBaselineInHoldout: false,
+    } : null;
+    if (successfulHoldoutCount > 0) {
+      const mean = (key, side) => holdout.reduce((sum, pair) => sum + pair[side][key], 0) / successfulHoldoutCount;
+      const mae = mean('mae', 'model');
+      const wis = mean('wis', 'model');
+      const baselineMae = mean('mae', 'baseline');
+      const baselineWis = mean('wis', 'baseline');
+      Object.assign(finalHoldoutSummary, {
+        rMae: Number((mae / Math.max(1e-9, baselineMae)).toFixed(4)),
+        wis: Number(wis.toFixed(4)),
+        wisRatio: Number((wis / Math.max(1e-9, baselineWis)).toFixed(4)),
+        coverage80Pct: Number(mean('cov80', 'model').toFixed(1)),
+        pathQualityScore: Number(mean('pathQualityScore', 'model').toFixed(1)),
+        beatsBaselineInHoldout: mae < baselineMae && wis < baselineWis,
+      });
     }
 
     return { regimeBreakdown, worstRegimeSubgroup, finalHoldoutSummary };
@@ -750,14 +758,19 @@ export function evaluateWalkForward(candles, registry, options = {}) {
     const wis = ok ? acc.wisSum / k : 0;
     const cov80 = ok ? (acc.in80Sum / k) * 100 : 0;
     const cov50 = ok ? (acc.in50Sum / k) * 100 : 0;
-    const dSeries = ok && acc.modelId !== 'naive_persistence'
-      ? acc.wisSeries.map((w, i) => w - naiveAcc.wisSeries[i])
-      : [];
+    const paired = pairOuterForecastWindows(split.outerOrigins, acc.windowRecords, naiveAcc.windowRecords);
+    const pairedCount = paired.pairs.length;
+    const pairedMean = (key, side) => paired.pairs.reduce((sum, pair) => sum + pair[side][key], 0) / Math.max(1, pairedCount);
+    const naiveMae = pairedMean('mae', 'baseline');
+    const pairedMae = pairedMean('mae', 'model');
+    const pairedNaiveWis = pairedMean('wis', 'baseline');
+    const dSeries = acc.modelId !== 'naive_persistence'
+      ? paired.pairs.map(({ model, baseline }) => model.wis - baseline.wis) : [];
     const dm = dSeries.length >= 5 ? hlnModifiedDieboldMariano(dSeries, 1) : { stat: 0, pValue: 1 };
     const boot = dSeries.length >= 5 && options.skipBootstrap !== true
       ? centeredStationaryBlockBootstrap(dSeries, Number(options.bootstrapB || 1000), 4, 133742)
       : { pValue: 1 };
-    const subDiag = buildRegimeAndHoldoutDiagnostics(acc, naiveAcc);
+    const subDiag = buildRegimeAndHoldoutDiagnostics(paired);
 
     return {
       modelId: acc.modelId,
@@ -766,12 +779,15 @@ export function evaluateWalkForward(candles, registry, options = {}) {
       experimentalOnly: Boolean(acc.experimentalOnly),
       windows: k,
       evaluatedWindows: k,
+      pairedWindows: pairedCount,
+      unpairedOuterWindows: split.outerOrigins.length - pairedCount,
+      pairedNaiveWis: pairedCount ? pairedNaiveWis : null,
       status: ok ? MODEL_EXECUTION_STATUS.SUCCESS : MODEL_EXECUTION_STATUS.SKIPPED_LOW_DATA,
       reason: ok ? '' : 'No valid outer windows',
       mae,
       maePct: (mae / lastPrice) * 100,
       rmse,
-      rMae: ok ? mae / naiveMae : 1.0,
+      rMae: pairedCount ? pairedMae / Math.max(1e-9, naiveMae) : 1.0,
       mase: ok ? mae / maseDenom : 1.0,
       wis,
       pinballLoss: ok ? acc.pinballSum / k : 0,
@@ -779,7 +795,7 @@ export function evaluateWalkForward(candles, registry, options = {}) {
       coverage50Pct: cov50,
       avgIntervalWidthPct: ok ? (acc.widthPctSum / k) * 100 : 0,
       directionalAccuracyPct: ok ? (acc.dirCount / k) * 100 : 0,
-      skillVsNaivePct: ok ? ((naiveMae - mae) / naiveMae) * 100 : 0,
+      skillVsNaivePct: pairedCount ? ((naiveMae - pairedMae) / Math.max(1e-9, naiveMae)) * 100 : 0,
       dmStat: Number(dm.stat.toFixed(4)),
       dmPValue: Number(dm.pValue.toFixed(5)),
       bootPValue: Number(boot.pValue.toFixed(5)),
@@ -814,14 +830,14 @@ export function evaluateWalkForward(candles, registry, options = {}) {
       m.modelId !== 'naive_persistence' &&
       !m.experimentalOnly &&
       m.status === MODEL_EXECUTION_STATUS.SUCCESS &&
-      m.windows >= 30
+      (m.pairedWindows ?? m.windows) >= 30
   );
   const passingCandidates = conformalCalibration.calibrationStatus === 'CALIBRATED_NORMALIZED'
     ? eligibleCandidates.filter(
         (m) =>
           m.nEff >= 25.0 &&
           m.rMae < 1.0 &&
-          m.wis < naiveWis &&
+          m.wis < (m.pairedNaiveWis ?? naiveWis) &&
           m.coverage80Pct >= 72.0 &&
           m.coverage80Pct <= 88.0 &&
           m.dmPValue <= 0.05 &&
@@ -841,7 +857,7 @@ export function evaluateWalkForward(candles, registry, options = {}) {
   const relativeMaeVsNaive = Number(evalRef.rMae.toFixed(4));
   const mase = Number(evalRef.mase.toFixed(4));
   const wisModel = Number(evalRef.wis.toFixed(6));
-  const wisNaiveDistributional = Number(naiveWis.toFixed(6));
+  const wisNaiveDistributional = Number((evalRef.pairedNaiveWis ?? naiveWis).toFixed(6));
   const coverage80Pct = Number(evalRef.coverage80Pct.toFixed(2));
   const coverage50Pct = Number(evalRef.coverage50Pct.toFixed(2));
   const dieboldMarianoStat = evalRef.dmStat;
@@ -849,7 +865,7 @@ export function evaluateWalkForward(candles, registry, options = {}) {
   const sensitivityBootstrapPValue = evalRef.bootPValue;
 
   const enoughSamples =
-    evaluatedWindows >= 30 &&
+    (evalRef.pairedWindows ?? evaluatedWindows) >= 30 &&
     effectiveSampleSize >= 25.0 &&
     conformalCalibration.calibrationStatus === 'CALIBRATED_NORMALIZED';
   const rMaePassed = relativeMaeVsNaive < 1.0;
@@ -981,7 +997,7 @@ export function selectOosChartWinner(walkForward, modelTrajectories = [], reques
       m.windows >= 30 &&
       Number(m.nEff || 0) >= 25.0 &&
       m.rMae < 1.0 &&
-      m.wis < naiveWis &&
+      m.wis < (m.pairedNaiveWis ?? naiveWis) &&
       m.coverage80Pct >= 72.0 &&
       m.coverage80Pct <= 88.0 &&
       m.dmPValue <= 0.05 &&

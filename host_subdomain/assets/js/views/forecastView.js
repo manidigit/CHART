@@ -2784,9 +2784,9 @@ export function renderBacktestPanel(fc, decimals, isFa) {
             wf.finalHoldoutSummary
               ? `
             <div class="ci-fc-mini-stat" style="border-color:rgba(56,189,248,0.45);">
-              <span>Final Holdout (n=${wf.finalHoldoutSummary.windowCount})</span>
-              <strong>PathQ ${Number(wf.finalHoldoutSummary.pathQualityScore ?? 0).toFixed(1)} · rMAE ${Number(wf.finalHoldoutSummary.rMae ?? 1).toFixed(3)}</strong>
-              <span style="font-size:10px;color:var(--text-muted);">Cov80: ${Number(wf.finalHoldoutSummary.coverage80Pct ?? 0).toFixed(1)}% · WIS: ${Number(wf.finalHoldoutSummary.wis ?? 0).toFixed(4)}</span>
+              <span>Final Holdout (n=${wf.finalHoldoutSummary.windowCount}/${wf.finalHoldoutSummary.scheduledWindows ?? wf.finalHoldoutSummary.windowCount})</span>
+              <strong>${wf.finalHoldoutSummary.windowCount ? `PathQ ${Number(wf.finalHoldoutSummary.pathQualityScore).toFixed(1)} · rMAE ${Number(wf.finalHoldoutSummary.rMae).toFixed(3)}` : (isFa ? 'نمونهٔ مشترک موجود نیست' : 'No paired windows')}</strong>
+              ${wf.finalHoldoutSummary.windowCount ? `<span style="font-size:10px;color:var(--text-muted);">Cov80: ${Number(wf.finalHoldoutSummary.coverage80Pct).toFixed(1)}% · WIS: ${Number(wf.finalHoldoutSummary.wis).toFixed(4)}</span>` : ''}
             </div>
           `
               : ''

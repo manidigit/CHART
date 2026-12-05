@@ -6411,3 +6411,18 @@ test('FORECAST-PATH-COMPARE-01: groups similar paths and evaluates realized move
   assert.equal(partial.observedBars, 4);
   assert.ok(partial.accuracy.every((model) => model.metrics.horizonBars === 4));
 });
+
+test('FORECAST-OOS-PAIRING-01: every model uses the scheduled holdout and its matching persistence origins', async () => {
+  const { pairOuterForecastWindows } = await import('../host_subdomain/assets/js/forecast/walkForwardEvaluator.js');
+  const scheduled = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const baseline = scheduled.map((origin) => ({ origin, wis: origin * 10 }));
+  const model = [2, 3, 7, 9].map((origin) => ({ origin, wis: origin * 10 - 1 }));
+  const matched = pairOuterForecastWindows(scheduled, [...model].reverse(), baseline);
+  assert.deepEqual(matched.pairs.map(({ model, baseline }) => [model.origin, baseline.origin]), [[2, 2], [3, 3], [7, 7], [9, 9]]);
+  assert.ok(matched.pairs.every(({ model, baseline }) => model.wis - baseline.wis === -1));
+  assert.equal(matched.holdoutCount, 2);
+  assert.deepEqual(matched.holdout.map(({ model }) => model.origin), [9]);
+  const missing = pairOuterForecastWindows(scheduled, model.slice(0, -1), baseline);
+  assert.equal(missing.holdoutCount, 2);
+  assert.equal(missing.holdout.length, 0);
+});
