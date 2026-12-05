@@ -1014,6 +1014,29 @@ export async function downloadWorkspaceSync() {
   return false;
 }
 
+export async function readForecastArchive(action, params = {}, signal) {
+  const token = localStorage.getItem('ci_session_token');
+  if (!token) throw new Error('UNAUTHORIZED');
+  const query = new URLSearchParams({ action, ...params });
+  const response = await fetchWithTimeout(`./api/v1/forecast_ledger_sync.php?${query}`, {
+    cache: 'no-store', headers: { Authorization: `Bearer ${token}` },
+  }, 10000, signal);
+  const result = await response.json();
+  if (!response.ok || result?.ok !== true) throw new Error(result?.error_code || 'ARCHIVE_UNAVAILABLE');
+  return result.data;
+}
+
+export async function readForecastSessionCandles(session, signal) {
+  const { symbol, provider, timeframe, priceBasis } = session;
+  const result = await fetchFromBackend(symbol, provider, timeframe, 5000, true, signal);
+  // P2 stored MID_OHLC as the generic label before the provider's price basis was captured.
+  const expectedBasis = priceBasis === 'MID_OHLC' ? resolvePriceBasis(symbol, provider) : priceBasis;
+  if (!result.syncOk || (result.syncMeta?.price_basis && result.syncMeta.price_basis !== expectedBasis)) {
+    throw new Error('ACTUAL_CANDLES_UNAVAILABLE');
+  }
+  return result.candles;
+}
+
 export async function saveForecastSession(session, token) {
   if (!token || localStorage.getItem('ci_session_token') !== token) return false;
   const response = await fetch('./api/v1/forecast_ledger_sync.php?action=save_session', {

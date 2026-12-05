@@ -13,6 +13,7 @@ import {
   PATH_SEMANTICS,
   normalizeRenderMode,
   clampHorizonBars,
+  advanceFutureTimestamps,
   canonicalJson,
   sha256Hex,
   resolveCalendarSpec,
@@ -29,7 +30,7 @@ import {
 import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.41';
 import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.41';
 
-import { state, escapeHtml, getCachedOrAggregatedCandles, safeLocalStorageSet } from '../core/store.js?v=1.47.41';
+import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.41';
 
 const MODEL_OVERLAY_COLORS = {
   structural_wave_js: '#8B5CF6',
@@ -360,6 +361,7 @@ export function renderForecastStudioFanCanvas(
     }
   }
   for (const actual of Array.isArray(forecast?.actualPoints) ? forecast.actualPoints : []) {
+    if (actual == null) continue;
     const close = Number(actual.close ?? actual);
     if (Number.isFinite(close)) {
       minP = Math.min(minP, close);
@@ -607,12 +609,18 @@ export function renderForecastStudioFanCanvas(
     if (actualReplayPoints.length > 0) {
       ctx.save();
       ctx.strokeStyle = isDark ? '#CBD5E1' : '#475569';
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([2, 3]);
+      ctx.lineWidth = forecast?.comparisonScale ? 2.8 : 1.8;
+      ctx.setLineDash(forecast?.comparisonScale ? [] : [2, 3]);
       ctx.beginPath();
       ctx.moveTo(xOf(hist.length - 1), yOf(Number(hist[hist.length - 1].close)));
+      let connected = true;
       actualReplayPoints.forEach((point, idx) => {
-        ctx.lineTo(xOf(hist.length + idx), yOf(Number(point.close ?? point)));
+        if (point == null) { connected = false; return; }
+        const x = xOf(hist.length + idx);
+        const y = yOf(Number(point.close ?? point));
+        if (connected) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+        connected = true;
       });
       ctx.stroke();
       ctx.setLineDash([]);
@@ -729,7 +737,7 @@ export function renderForecastStudioFanCanvas(
 
         const tsStr = formatUtcShort(pt.openTimeUtcMs ?? pt.open_time_utc_ms);
         const actPt = actualReplayPoints[stepIdx];
-        if (actPt !== undefined) {
+        if (actPt != null) {
           const actClose = Number(actPt.close ?? actPt);
           if (Number.isFinite(actClose)) {
             const actY = yOf(actClose);
@@ -901,6 +909,7 @@ export function createLiveForecastSession(activeTab, horizon, note, now = Date.n
   const modelConfig = defaultForecastRegistry.serializeConfigForHash();
   const result = ForecastEngine.project(candles, {
     symbolCode, providerId: provider, timeframe, horizonBars: horizon, calendarSpec,
+    priceBasis: activeTab.priceBasis || resolvePriceBasis(symbolCode, provider),
     higherTimeframe, higherTimeframeCandles, lowerTimeframe, lowerTimeframeCandles,
     registry: defaultForecastRegistry, anchorNowMs: now, generatedAtUtcMs: now,
   });
@@ -932,6 +941,133 @@ export function createLiveForecastSession(activeTab, horizon, note, now = Date.n
     executionStatus: successCount === runs.length ? 'COMPLETE' : successCount ? 'PARTIAL' : 'FAILED',
     engineVersion: result.engineVersion, note, runs,
   };
+}
+
+
+export function alignForecastSessionActuals(session, candles, now = Date.now()) {
+  const { symbol, timeframe, provider, horizonBars, anchorOpenTimeUtcMs } = session;
+  const expected = advanceFutureTimestamps(
+    anchorOpenTimeUtcMs, timeframe, horizonBars, symbol, provider, session.snapshot.calendarSpec
+  );
+  const observed = new Map();
+  const duplicates = new Set();
+  for (const candle of candles) {
+    const time = Number(candle.open_time_utc_ms ?? candle.openTimeUtcMs);
+    if (candle.is_closed === false || !Number.isFinite(Number(candle.close)) || Number(candle.close) <= 0 ||
+        !PriceFormatter.isCandleClosed(time, timeframe, now, symbol)) continue;
+    if (observed.has(time)) duplicates.add(time);
+    observed.set(time, candle);
+  }
+  let gap = false;
+  const actualPoints = expected.map((time) => {
+    if (!PriceFormatter.isCandleClosed(time, timeframe, now, symbol)) return null;
+    if (!observed.has(time) || duplicates.has(time)) { gap = true; return null; }
+    return observed.get(time);
+  });
+  const count = actualPoints.filter(Boolean).length;
+  return { actualPoints, count, status: gap ? 'DATA_GAP' : count === horizonBars ? 'COMPLETE' : count ? 'PARTIAL' : 'PENDING' };
+}
+
+export function mountForecastSessionArchive(container, { isFa, isDark, readArchive, readCandles }) {
+  if (!container) return;
+  const label = (fa, en) => isFa ? fa : en;
+  let page = 0;
+  let request = null;
+  let session = null;
+  let observed = null;
+  container.innerHTML = `
+    <section class="ci-fc-card">
+      <h2>${label('جلسات پیش‌بینی', 'Forecast sessions')}</h2>
+      <label>${label('جستجوی نماد، بازه یا یادداشت', 'Find symbol, timeframe or note')} <input data-session-search maxlength="100"></label>
+      <button type="button" class="chip" data-session-command="list">${label('بارگیری جلسات', 'Load Sessions')}</button>
+      <button type="button" class="chip" data-session-command="previous" hidden>${label('قبل', 'Previous')}</button>
+      <button type="button" class="chip" data-session-command="next" hidden>${label('بعد', 'Next')}</button>
+      <button type="button" class="chip" data-session-command="actual" hidden>${label('به‌روزرسانی کندل‌های واقعی', 'Refresh Actual Candles')}</button>
+      <p data-session-status role="status"></p><div data-session-content></div>
+    </section>`;
+  const content = container.querySelector('[data-session-content]');
+  const status = container.querySelector('[data-session-status]');
+  const previous = container.querySelector('[data-session-command="previous"]');
+  const next = container.querySelector('[data-session-command="next"]');
+  const actual = container.querySelector('[data-session-command="actual"]');
+  const list = container.querySelector('[data-session-command="list"]');
+  const search = container.querySelector('[data-session-search]');
+  search.addEventListener('keydown', (event) => { if (event.key === 'Enter') list.click(); });
+
+  function showSession() {
+    previous.hidden = true;
+    next.hidden = true;
+    actual.hidden = false;
+    list.textContent = label('بازگشت به جلسات', 'Back to Sessions');
+    content.innerHTML = `<h3>${escapeHtml(session.symbol)} · ${escapeHtml(session.timeframe)} · ${escapeHtml(String(session.horizonBars))}</h3>
+      <p>${escapeHtml(session.createdAtUtc)} · ${escapeHtml(session.note || '')}</p>
+      <div data-session-chart></div>`;
+    const descriptions = {
+      PENDING: label('در انتظار کندل واقعی', 'Waiting for closed candles'),
+      PARTIAL: label('تحقق جزئی', 'Partially realized'),
+      COMPLETE: label('تحقق کامل', 'Fully realized'),
+      DATA_GAP: label('شکاف در داده‌های واقعی', 'Gap in actual candles'),
+    };
+    status.textContent = observed
+      ? `${descriptions[observed.status]} · ${observed.count}/${session.horizonBars}`
+      : label('برای دریافت کندل‌های واقعی، به‌روزرسانی را بزنید.', 'Refresh to load actual candles.');
+    mountForecastComparison(content.querySelector('[data-session-chart]'), {
+      result: { modelTrajectories: session.runs, actualPoints: observed?.actualPoints },
+      candles: session.snapshot.candles,
+      decimals: 2, isDark, isFa,
+    });
+  }
+
+  container.addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-session-command]');
+    if (!button) return;
+    const command = button.dataset.sessionCommand;
+    request?.abort();
+    const controller = new AbortController();
+    request = controller;
+    const current = () => container.isConnected && request === controller;
+    status.textContent = label('در حال بارگیری…', 'Loading…');
+    try {
+      if (command === 'open') {
+        const data = await readArchive('get_session', { id: button.dataset.sessionId }, controller.signal);
+        if (!current()) return;
+        session = data.session;
+        observed = null;
+        showSession();
+      } else if (command === 'actual' && session) {
+        const candles = await readCandles(session, controller.signal);
+        if (!current()) return;
+        observed = alignForecastSessionActuals(session, candles);
+        showSession();
+      } else {
+        const requestedPage = command === 'next' ? page + 1 : command === 'previous' ? Math.max(0, page - 1) : 0;
+        const data = await readArchive('list_sessions', { page: requestedPage, q: search.value.trim() }, controller.signal);
+        if (!current()) return;
+        page = requestedPage;
+        session = null;
+        observed = null;
+        previous.hidden = page === 0;
+        next.hidden = !data.hasMore;
+        actual.hidden = true;
+        list.textContent = label('به‌روزرسانی جلسات', 'Refresh Sessions');
+        status.textContent = data.sessions.length ? '' : label('جلسه‌ای ثبت نشده است.', 'No sessions yet.');
+        content.replaceChildren(...data.sessions.map((item) => {
+          const entry = document.createElement('button');
+          entry.type = 'button';
+          entry.className = 'chip';
+          entry.dataset.sessionCommand = 'open';
+          entry.dataset.sessionId = item.sessionId;
+          entry.textContent = [item.symbol, item.timeframe, item.createdAtUtc, item.note].filter(Boolean).join(' · ');
+          return entry;
+        }));
+      }
+    } catch {
+      if (current()) status.textContent = command === 'actual'
+        ? label('کندل‌های واقعی در دسترس نیستند.', 'Actual candles are unavailable.')
+        : label('بارگیری آرشیو انجام نشد.', 'Could not load the archive.');
+    }
+  });
+  list.click();
 }
 
 export function mountForecastComparison(container, { result, candles, decimals, isDark, isFa }) {

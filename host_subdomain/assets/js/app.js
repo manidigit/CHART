@@ -53,6 +53,8 @@ import {
   downloadWorkspaceSync,
   uploadForecastLedgerSync,
   saveForecastSession,
+  readForecastArchive,
+  readForecastSessionCandles,
   downloadForecastLedgerSync,
   loginOrRegisterOwner,
   updateOwnerEmailOnServer,
@@ -104,7 +106,7 @@ import {
   renderSymbolBadge,
 } from './views/watchlistView.js?v=1.47.41';
 import { renderSettingsModal } from './views/settingsView.js?v=1.47.41';
-import { createLiveForecastSession, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.41';
+import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.41';
 import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.41';
 import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.41';
 import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.41';
@@ -1278,7 +1280,7 @@ function renderForecastWorkspaceContent(activeTab) {
       ? `<div data-forecast-comparison></div><details class="ci-fc-card"><summary>${isFa ? 'مدل‌ها و تنظیمات' : 'Models & Configuration'}</summary>${renderModelsPanel(nativeEvaluation, Number(activeTab?.decimals || 2), isFa)}</details>`
       : nativeTab === 'backtest'
         ? renderBacktestPanel(nativeEvaluation, Number(activeTab?.decimals || 2), isFa)
-        : renderLedgerPanel(Number(activeTab?.decimals || 2), isFa);
+        : `<div data-forecast-session-archive></div>${renderLedgerPanel(Number(activeTab?.decimals || 2), isFa)}`;
   const nativeTabs = [['overview', isFa ? 'نمای پیش‌بینی' : 'Forecast'], ['models', isFa ? 'مقایسه' : 'Compare'], ['backtest', isFa ? 'دقت' : 'Accuracy'], ['ledger', isFa ? 'آرشیو' : 'Archive']];
   const nativeTabNav = nativeTabs.map(([id, label]) => '<button type="button" class="ci-fc-subtab ' + (nativeTab === id ? 'active' : '') + '" data-action="set-forecast-subtab" data-tab="' + id + '">' + label + '</button>').join('');
   const modes = [
@@ -1585,6 +1587,10 @@ export function renderApp() {
           );
         }
       }
+      mountForecastSessionArchive(document.querySelector('[data-forecast-session-archive]'), {
+        isFa: i18n.getCurrentLanguage() === 'fa', isDark: studioIsDark,
+        readArchive: readForecastArchive, readCandles: readForecastSessionCandles,
+      });
       const comparisonResult = state._lastForecastResult;
       mountForecastComparison(document.querySelector('[data-forecast-comparison]'), {
         result: state._forecastComparisonBuild?.result,

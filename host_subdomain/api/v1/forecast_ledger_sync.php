@@ -86,7 +86,7 @@ if ($pdo !== null) {
 }
 
 $sessionAction = (string) ($_GET['action'] ?? '');
-$isSessionRequest = in_array($sessionAction, ['save_session', 'get_session'], true);
+$isSessionRequest = in_array($sessionAction, ['save_session', 'get_session', 'list_sessions'], true);
 $rawBody = $isSessionRequest
     ? file_get_contents('php://input', false, null, 0, 4 * 1024 * 1024 + 1)
     : file_get_contents('php://input');
@@ -165,7 +165,7 @@ if ($isSessionRequest) {
     }
     $session = $payload['session'] ?? null;
     $sessionId = $method === 'POST' ? ($session['sessionId'] ?? null) : ($_GET['id'] ?? null);
-    if (!is_string($sessionId) || !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/', $sessionId)) {
+    if ($sessionAction !== 'list_sessions' && (!is_string($sessionId) || !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/', $sessionId))) {
         ApiEnvelope::sendError('INVALID_SESSION_ID', 'error_invalid_parameters', 400);
     }
     if ($method === 'POST') {
@@ -209,6 +209,29 @@ if ($isSessionRequest) {
             PRIMARY KEY (username, session_id),
             INDEX idx_forecast_session_user_date (username, created_at_utc)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        if ($sessionAction === 'list_sessions') {
+            $page = max(0, min(100000, (int) ($_GET['page'] ?? 0)));
+            $offset = $page * 20;
+            $query = substr(trim((string) ($_GET['q'] ?? '')), 0, 400);
+            $list = $pdo->prepare(
+                "SELECT JSON_REMOVE(session_json, '$.snapshot', '$.runs') AS summary
+                 FROM prediction_forecast_sessions WHERE username = ?
+                 AND LOCATE(LOWER(?), LOWER(CONCAT_WS(' ',
+                     JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.symbol')),
+                     JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.timeframe')),
+                     JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.note'))
+                 ))) > 0
+                 ORDER BY created_at_utc DESC, session_id DESC LIMIT 21 OFFSET " . $offset
+            );
+            $list->execute([$username, $query]);
+            $rows = $list->fetchAll(\PDO::FETCH_COLUMN);
+            ApiEnvelope::sendSuccess([
+                'sessions' => array_map(static function ($row) {
+                    return json_decode($row, true, 512, JSON_THROW_ON_ERROR);
+                }, array_slice($rows, 0, 20)),
+                'hasMore' => count($rows) > 20,
+            ], 'status_forecast_ledger_synced');
+        }
         if ($method === 'POST') {
             $json = json_encode($session, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             $hash = hash('sha256', $json);

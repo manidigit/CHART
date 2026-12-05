@@ -6324,3 +6324,28 @@ test('FORECAST-SESSION-01: Live batch uses one closed snapshot, records paths, a
   tab.candles[0].close = 1;
   assert.notEqual(first.snapshot.candles[0].close, tab.candles[0].close);
 });
+
+test('FORECAST-SESSION-02: Actual bars align to the forecast clock and preserve gaps', async () => {
+  const { alignForecastSessionActuals } = await import('../host_subdomain/assets/js/views/forecastView.js');
+  const step = 15 * 60 * 1000;
+  const anchor = Date.UTC(2026, 11, 5, 12);
+  const session = { symbol: 'BTCUSDT', provider: 'tvdatafeed', timeframe: 'M15',
+    anchorOpenTimeUtcMs: anchor, horizonBars: 30, snapshot: {} };
+  const bars = Array.from({ length: 30 }, (_, index) => ({
+    open_time_utc_ms: anchor + (index + 1) * step, close: 100 + index, is_closed: true,
+  }));
+  assert.equal(alignForecastSessionActuals(session, bars, anchor + step).status, 'PENDING');
+  const partial = alignForecastSessionActuals(session, bars, anchor + 16 * step);
+  assert.equal(partial.status, 'PARTIAL');
+  assert.equal(partial.count, 15);
+  assert.equal(partial.actualPoints[15], null);
+  const complete = alignForecastSessionActuals(session, bars, anchor + 31 * step);
+  assert.equal(complete.status, 'COMPLETE');
+  assert.equal(complete.count, 30);
+  const gaps = alignForecastSessionActuals(session, [...bars.slice(1), bars[1]], anchor + 31 * step);
+  assert.equal(gaps.status, 'DATA_GAP');
+  assert.equal(gaps.count, 28);
+  assert.equal(gaps.actualPoints[0], null);
+  assert.equal(gaps.actualPoints[1], null);
+  assert.equal(gaps.actualPoints[2].close, 102);
+});
