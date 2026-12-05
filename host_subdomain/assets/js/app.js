@@ -1075,7 +1075,7 @@ function renderForecastWorkspaceContent(activeTab) {
     : Math.max(15, Math.min(120, rawHorizon));
   const nativeModelId = isNativeModelSelected ? currentModel : String(activeTab?.selectedForecastModelId || state.chartPreferences.selectedForecastModelId || 'AUTO');
   const rawNativeTab = ['overview', 'models', 'backtest', 'ledger'].includes(state.forecastStudioTab) ? state.forecastStudioTab : 'overview';
-  const nativeTab = forecastUxMode === 'simple' ? 'overview' : rawNativeTab;
+  const nativeTab = rawNativeTab;
   const needsNativeEvaluation = usesNativeEvaluation || nativeTab !== 'overview';
   const nativeEvaluation = (selected === 'structural' || needsNativeEvaluation)
     ? buildForecastForTab(activeTab, {
@@ -1089,7 +1089,7 @@ function renderForecastWorkspaceContent(activeTab) {
   const comparisonCandidates = (nativeEvaluation?.modelTrajectories || []).filter((model) => model.status === 'SUCCESS' && Array.isArray(model.points) && model.modelId !== activeCompareExcludeId);
   const savedCompareIds = state.chartPreferences.forecastCompareModelIds;
   const visibleCompareIds = Array.isArray(savedCompareIds) ? savedCompareIds : comparisonCandidates.map((model) => model.modelId);
-  const effectiveVisibleCompareIds = forecastUxMode === 'simple' ? [] : visibleCompareIds;
+  const effectiveVisibleCompareIds = visibleCompareIds;
   if (nativeEvaluation) {
     nativeEvaluation.visibleComparisonModelIds = effectiveVisibleCompareIds;
     state._lastForecastResult = nativeEvaluation;
@@ -1245,7 +1245,7 @@ function renderForecastWorkspaceContent(activeTab) {
       : nativeTab === 'backtest'
         ? renderBacktestPanel(nativeEvaluation, Number(activeTab?.decimals || 2), isFa)
         : renderLedgerPanel(Number(activeTab?.decimals || 2), isFa);
-  const nativeTabs = [['overview', isFa ? 'نمای پیش‌بینی' : 'Forecast'], ['models', isFa ? 'مدل‌ها و تنظیمات' : 'Models'], ['backtest', isFa ? 'آزمون تاریخی' : 'Backtest'], ['ledger', isFa ? 'سوابق و مقایسه' : 'History & Compare']];
+  const nativeTabs = [['overview', isFa ? 'نمای پیش‌بینی' : 'Forecast'], ['models', isFa ? 'مدل‌ها' : 'Models'], ['backtest', isFa ? 'دقت و آزمون تاریخی' : 'Accuracy & Replay'], ['ledger', isFa ? 'آرشیو و مقایسه' : 'Archive & Compare']];
   const nativeTabNav = nativeTabs.map(([id, label]) => '<button type="button" class="ci-fc-subtab ' + (nativeTab === id ? 'active' : '') + '" data-action="set-forecast-subtab" data-tab="' + id + '">' + label + '</button>').join('');
   const modes = [
     ['FAN_CHART', isFa ? 'ابری کوانتایل (Fan)' : 'Quantile Fan'],
@@ -1269,8 +1269,10 @@ function renderForecastWorkspaceContent(activeTab) {
               : (nativeModelChoices.find((m) => m.id === currentModel)?.name || currentModel);
   const compareStripHtml = comparisonCandidates.length
     ? `<div class="ci-fc-control-group ci-fc-control-group-full" style="padding-top:6px;border-top:1px solid var(--border);">
-        <span class="ci-fc-ctrl-label">${isFa ? 'مسیرهای مقایسه‌ای (پیش‌نمایش و چارت اصلی):' : 'Compare Overlays (Preview & Chart):'}</span>
+        <span class="ci-fc-ctrl-label">${isFa ? 'مقایسه مسیر مدل‌ها:' : 'Compare Model Paths:'}</span>
         <div class="chip-group" style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="chip" data-action="set-all-forecast-compare" data-visible="yes">${isFa ? 'نمایش همه' : 'Show All'}</button>
+          <button type="button" class="chip" data-action="set-all-forecast-compare" data-visible="no">${isFa ? 'فقط مدل فعال' : 'Active Only'}</button>
           ${comparisonCandidates.map((model) => `<label class="chip ${visibleCompareIds.includes(model.modelId) ? 'active' : ''}" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" data-action="toggle-forecast-compare-model" data-model-id="${escapeHtml(model.modelId)}" ${visibleCompareIds.includes(model.modelId) ? 'checked' : ''} />${escapeHtml(model.modelName || model.modelId)}</label>`).join('')}
         </div>
         ${
@@ -1349,7 +1351,6 @@ function renderForecastWorkspaceContent(activeTab) {
                 <button type="button" class="chip ${activeTab?.showForecastBand !== false ? 'active' : ''}" data-action="toggle-forecast-band">${activeTab?.showForecastBand !== false ? (isFa ? 'فعال' : 'On') : (isFa ? 'خاموش' : 'Off')}</button>
               </div>
             </div>
-            ${compareStripHtml}
             <details class="ci-fc-legacy-disclosure">
               <summary>${isFa ? 'خارج از هاست اشتراکی (Chronos-2 / Python)' : 'Legacy capabilities not yet migrated and verified in New'}</summary>
               <div class="chip-group" style="margin-top:6px;">
@@ -1360,9 +1361,7 @@ function renderForecastWorkspaceContent(activeTab) {
           </div>
         </details>
 
-        <div class="ci-fc-subtabs-bar">
-          ${nativeTabNav}
-        </div>`;
+        `;
 
   return `
     <section class="ci-forecast-studio">
@@ -1380,7 +1379,7 @@ function renderForecastWorkspaceContent(activeTab) {
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%;">
             <button type="button" class="btn btn-sm" data-action="record-forecast-snapshot">
-              ${isFa ? 'ثبت اسنپ‌شات' : 'Record Local Snapshot'}
+              ${isFa ? 'ثبت فقط مدل فعال' : 'Save Active Model Only'}
             </button>
             <button type="button" class="btn btn-sm ${isPrimaryPlotted ? 'btn-primary' : ''}" data-action="${primaryChartAction}" ${isNativeModelSelected && (!Array.isArray(nativeEvaluation?.points) || nativeEvaluation.points.length === 0) && !smcDirectPreview ? 'disabled' : ''}>
               ${isPrimaryPlotted ? (isFa ? '✓ مدل انتخاب‌شده روی چارت فعال است' : '✓ Selected Model on Chart') : (isFa ? 'نمایش مدل انتخاب‌شده روی چارت' : 'Show Selected Model on Chart')}
@@ -1389,6 +1388,8 @@ function renderForecastWorkspaceContent(activeTab) {
           </div>
         </div>
 
+        ${nativeTab === 'overview' ? compareStripHtml : ''}
+        <div class="ci-fc-subtabs-bar">${nativeTabNav}</div>
         ${forecastUxMode === 'research' ? researchControlsHtml : ''}
       </div>
 
@@ -3624,6 +3625,13 @@ document.addEventListener('click', async (e) => {
         });
       }
     }
+  } else if (action === 'set-all-forecast-compare') {
+    state.chartPreferences.forecastCompareModelIds = el.getAttribute('data-visible') === 'yes'
+      ? (state._lastForecastResult?.modelTrajectories || []).filter((m) => m.status === 'SUCCESS' && Array.isArray(m.points)).map((m) => m.modelId)
+      : [];
+    savePreferences();
+    renderApp();
+    redrawActiveCanvas();
   } else if (action === 'toggle-forecast-compare-model') {
     const modelId = String(el.getAttribute('data-model-id') || '');
     if (modelId) {
