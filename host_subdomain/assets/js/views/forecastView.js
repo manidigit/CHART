@@ -18,7 +18,7 @@ import {
   sha256Hex,
   resolveCalendarSpec,
 } from '../forecast/forecastContract.js?v=1.47.41';
-import { defaultForecastRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.41';
+import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.41';
 import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.41';
 import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.41';
 import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.41';
@@ -2182,13 +2182,19 @@ export async function runHistoricalForecastReplay(activeTab, options = {}) {
   const sourceCandles = Array.isArray(activeTab.candles) && activeTab.candles.length
     ? activeTab.candles
     : getCachedOrAggregatedCandles(activeTab.symbolCode, activeTab.provider, activeTab.timeframe);
-  const candles = sourceCandles.filter((c) =>
+  const provider = activeTab.provider || 'tvdatafeed';
+  const calendar = resolveCalendarSpec(activeTab.symbolCode, provider);
+  const observedAt = Date.now();
+  const openTime = (c) => Number(c.open_time_utc_ms ?? c.openTimeUtcMs);
+  const candles = structuredClone(sourceCandles.filter((c) =>
+    c.is_closed !== false && openTime(c) > 0 &&
+    PriceFormatter.isCandleClosed(openTime(c), activeTab.timeframe, observedAt, activeTab.symbolCode) &&
     Number.isFinite(Number(c.open)) &&
     Number.isFinite(Number(c.high)) &&
     Number.isFinite(Number(c.low)) &&
     Number.isFinite(Number(c.close)) &&
     Number(c.close) > 0
-  ).slice().sort((a, b) => Number(a.open_time_utc_ms || a.openTimeUtcMs || 0) - Number(b.open_time_utc_ms || b.openTimeUtcMs || 0));
+  )).sort((a, b) => openTime(a) - openTime(b));
   const horizonBars = clampHorizonBars(options.horizonBars || activeTab.forecastHorizonBars || state.chartPreferences.forecastHorizonBars || 30);
   const selectedModelId = String(
     options.selectedModelId ||
@@ -2243,20 +2249,32 @@ export async function runHistoricalForecastReplay(activeTab, options = {}) {
     state._forecastReplayResult = result;
     return result;
   }
-  const anchorIndexes = Array.from({ length: maxWindows }, (_, i) =>
+  const fixedAnchor = options.anchorOpenTimeUtcMs == null ? null : Number(options.anchorOpenTimeUtcMs);
+  const fixedIndex = fixedAnchor === null ? -1 : candles.findIndex((c) => openTime(c) === fixedAnchor);
+  if (fixedAnchor !== null && (fixedIndex < firstAnchor || fixedIndex > lastAnchor)) {
+    const result = { status: 'INVALID_ANCHOR', reason: 'Choose a closed candle with enough training and future history.', symbolCode: activeTab.symbolCode, timeframe: activeTab.timeframe, windows: [] };
+    state._forecastReplayResult = result;
+    return result;
+  }
+  const anchorIndexes = fixedAnchor !== null ? [fixedIndex] : Array.from({ length: maxWindows }, (_, i) =>
     Math.round(firstAnchor + ((lastAnchor - firstAnchor) * i) / Math.max(1, maxWindows - 1))
   ).filter((value, index, all) => all.indexOf(value) === index);
 
-  defaultForecastRegistry.applyConfig(state.chartPreferences.forecastPluginConfig);
+  const registry = new ForecastModelRegistry();
+  registry.applyConfig(structuredClone(state.chartPreferences.forecastPluginConfig));
   const needsWalkForwardPerAnchor = selectedModelId === 'AUTO' || selectedModelId === 'ensemble';
   for (const anchorIndex of anchorIndexes) {
     const trainingCandles = candles.slice(0, anchorIndex + 1);
-    const actualCandles = candles.slice(anchorIndex + 1, anchorIndex + 1 + horizonBars);
-    if (actualCandles.length !== horizonBars) continue;
     // Yield between windows so the chart remains responsive during manual replay.
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const anchorTimeUtcMs = Number(trainingCandles[trainingCandles.length - 1]?.open_time_utc_ms || trainingCandles[trainingCandles.length - 1]?.openTimeUtcMs || 0);
+    const bounds = PriceFormatter.getSessionBucketBounds(anchorTimeUtcMs, activeTab.timeframe, activeTab.symbolCode);
+    const anchorCloseTimeUtcMs = bounds.sessionAnchored ? bounds.closeMs :
+      anchorTimeUtcMs + PriceFormatter.stepMilliseconds(activeTab.timeframe);
+    const expectedTimestamps = advanceFutureTimestamps(
+      anchorTimeUtcMs, activeTab.timeframe, horizonBars, activeTab.symbolCode, provider, calendar
+    );
     let forecast = null;
     if (isStructuralReplay) {
       const sRes = computeStructuralForecast({
@@ -2265,7 +2283,7 @@ export async function runHistoricalForecastReplay(activeTab, options = {}) {
         provider: activeTab.provider || 'tvdatafeed',
         timeframe: activeTab.timeframe,
         horizonBars,
-        nowMs: Math.max(Date.now(), anchorTimeUtcMs + 86400000 * 14),
+        nowMs: anchorCloseTimeUtcMs,
         skipAnalogs: true,
       });
       if (sRes?.status === 'READY' && Array.isArray(sRes.forecast) && sRes.forecast.length === horizonBars) {
@@ -2293,13 +2311,13 @@ export async function runHistoricalForecastReplay(activeTab, options = {}) {
     } else if (isSmcReplay) {
       const smcRes = computeSmcPrediction(trainingCandles, null, horizonBars, {
         timeframe: activeTab.timeframe,
-        canonicalTimestamps: actualCandles.map((c) => Number(c.open_time_utc_ms || c.openTimeUtcMs || 0)),
+        canonicalTimestamps: expectedTimestamps,
       });
       if (smcRes?.status === MODEL_EXECUTION_STATUS.SUCCESS && Array.isArray(smcRes.points) && smcRes.points.length === horizonBars) {
         forecast = {
           status: 'READY',
           selectedChartModelId: 'smc_prediction_js',
-          inputHash: '',
+          inputHash: sha256Hex(canonicalJson({ trainingCandles, expectedTimestamps, selectedModelId })),
           points: smcRes.points,
         };
       } else {
@@ -2318,7 +2336,10 @@ export async function runHistoricalForecastReplay(activeTab, options = {}) {
         renderMode: normalizeRenderMode(activeTab.forecastRenderMode || state.chartPreferences.forecastRenderMode || RENDER_MODES.FAN_CHART),
         selectedScenarioId: activeTab.selectedScenarioId || state.chartPreferences.selectedScenarioId || 'SCENARIO_A',
         selectedModelId,
-        registry: defaultForecastRegistry,
+        registry,
+        calendarSpec: calendar,
+        anchorNowMs: anchorCloseTimeUtcMs,
+        generatedAtUtcMs: anchorCloseTimeUtcMs,
         workerUrl: '',
         skipWalkForward: !needsWalkForwardPerAnchor,
       });
@@ -2334,14 +2355,40 @@ export async function runHistoricalForecastReplay(activeTab, options = {}) {
       continue;
     }
 
+    if (selectedModelId !== 'AUTO' && forecast.selectedChartModelId !== selectedModelId) {
+      windows.push({ status: 'SKIPPED', modelId: selectedModelId, anchorTimeUtcMs,
+        reason: 'Selected model did not produce an eligible replay path.' });
+      continue;
+    }
+    const forecastPoints = structuredClone(forecast.points);
+    const forecastHash = sha256Hex(canonicalJson(forecastPoints));
+    const actualCandles = candles.slice(anchorIndex + 1);
+    const actualByTime = new Map();
+    const duplicateTimes = new Set();
+    for (const candle of actualCandles) {
+      const time = openTime(candle);
+      if (actualByTime.has(time)) duplicateTimes.add(time);
+      actualByTime.set(time, candle);
+    }
+    const aligned = expectedTimestamps.map((time) => duplicateTimes.has(time) ? null : actualByTime.get(time) || null);
+    const actualPoints = aligned.map((candle) => candle ? { close: Number(candle.close), open_time_utc_ms: openTime(candle) } : null);
+    const observedBars = aligned.filter(Boolean).length;
+    if (observedBars !== horizonBars) {
+      windows.push({ status: 'DATA_GAP', modelId: forecast.selectedChartModelId || selectedModelId,
+        anchorTimeUtcMs, forecastPoints, forecastHash, predictedTerminal: Number(forecastPoints.at(-1)?.q50),
+        historyCandles: trainingCandles.slice(-48), actualPoints, actualBars: observedBars,
+        reason: 'A required realized candle is missing or duplicated.' });
+      continue;
+    }
+
     const errors = [];
     let covered = 0;
     let directionHits = 0;
     const anchorClose = Number(trainingCandles[trainingCandles.length - 1].close);
-    const actualTerminal = Number(actualCandles[actualCandles.length - 1].close);
+    const actualTerminal = Number(aligned.at(-1).close);
     const predictedTerminal = Number(forecast.points[horizonBars - 1].q50);
     for (let i = 0; i < horizonBars; i++) {
-      const actual = Number(actualCandles[i].close);
+      const actual = Number(aligned[i].close);
       const predicted = Number(forecast.points[i].q50);
       const q10 = Number(forecast.points[i].q10);
       const q90 = Number(forecast.points[i].q90);
@@ -2362,29 +2409,33 @@ export async function runHistoricalForecastReplay(activeTab, options = {}) {
       directionHit: directionHits === 1,
       inputHash: forecast.inputHash,
       trainingBars: trainingCandles.length,
-      actualBars: actualCandles.length,
+      actualBars: observedBars,
       historyCandles: trainingCandles.slice(-48).map((c) => ({
         open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close),
         open_time_utc_ms: Number(c.open_time_utc_ms || c.openTimeUtcMs || 0),
       })),
-      forecastPoints: forecast.points,
-      actualPoints: actualCandles.map((c) => ({ close: Number(c.close) })),
+      forecastPoints,
+      forecastHash,
+      actualPoints,
     });
   }
 
   const scored = windows.filter((w) => Number.isFinite(w.mae));
   const result = {
-    status: scored.length === maxWindows ? 'COMPLETED' : scored.length > 0 ? 'PARTIAL' : 'FAILED',
-    reason: scored.length === maxWindows
+    status: scored.length === anchorIndexes.length ? 'COMPLETED' : scored.length > 0 ? 'PARTIAL' : 'FAILED',
+    reason: scored.length === anchorIndexes.length
       ? 'All replay windows were forecast using data available strictly before each anchor.'
-      : `${scored.length}/${maxWindows} replay windows produced scoreable forecasts.`,
+      : `${scored.length}/${anchorIndexes.length} replay windows produced scoreable forecasts.`,
     symbolCode: activeTab.symbolCode,
     timeframe: activeTab.timeframe,
     horizonBars,
     selectedModelId,
     fromDate,
     toDate,
-    maxWindows,
+    maxWindows: anchorIndexes.length,
+    mode: 'HISTORICAL_REPLAY',
+    provider,
+    revealed: options.revealActual !== false,
     windows,
     summary: scored.length ? {
       meanMae: scored.reduce((sum, w) => sum + w.mae, 0) / scored.length,
@@ -2425,6 +2476,7 @@ function renderHistoricalReplaySection(isFa, decimals) {
   const replay = state._forecastReplayResult;
   const activeTab = state.openTabs?.find((item) => item.tabId === state.activeTabId) || state.openTabs?.[0];
   const sameContext = replay && replay.symbolCode === activeTab?.symbolCode && replay.timeframe === activeTab?.timeframe;
+  const revealed = sameContext && replay.revealed !== false;
   const windowCount = Number(state.chartPreferences.forecastReplayWindowCount || 3);
   const replayFromDate = String(state.chartPreferences.forecastReplayFromDate || '');
   const replayToDate = String(state.chartPreferences.forecastReplayToDate || '');
@@ -2434,20 +2486,20 @@ function renderHistoricalReplaySection(isFa, decimals) {
   let replayHistory = [];
   try {
     const stored = JSON.parse(globalThis.localStorage?.getItem('ci_forecast_replay_history_v1') || '[]');
-    replayHistory = Array.isArray(stored) ? stored.filter((item) => item.symbolCode === activeTab?.symbolCode && item.timeframe === activeTab?.timeframe).slice(-5).reverse() : [];
+    replayHistory = Array.isArray(stored) ? stored.filter((item) => item.symbolCode === activeTab?.symbolCode && item.timeframe === activeTab?.timeframe && (revealed || item.generatedAtUtcMs !== replay?.generatedAtUtcMs)).slice(-5).reverse() : [];
   } catch (_) {}
   const rows = sameContext && Array.isArray(replay.windows) ? replay.windows.map((w, index) => `
     <tr>
       <td class="ltr-num"><button type="button" class="chip ${selectedReplayIndex === index ? 'active' : ''}" data-action="set-forecast-replay-window" data-index="${index}">${index + 1}</button></td>
       <td class="ltr-num">${escapeHtml(w.modelId || replay.selectedModelId || '—')}</td>
       <td class="ltr-num">${w.anchorTimeUtcMs ? new Date(w.anchorTimeUtcMs).toISOString().replace('T', ' ').slice(0, 16) : '—'}</td>
-      <td class="ltr-num">${escapeHtml(w.status || '—')}</td>
+      <td class="ltr-num">${escapeHtml(!revealed && w.forecastPoints?.length ? 'RECORDED' : w.status || '—')}</td>
       <td class="ltr-num">${Number.isFinite(w.predictedTerminal) ? PriceFormatter.formatPrice(w.predictedTerminal, decimals) : '—'}</td>
-      <td class="ltr-num">${Number.isFinite(w.actualTerminal) ? PriceFormatter.formatPrice(w.actualTerminal, decimals) : '—'}</td>
-      <td class="ltr-num">${Number.isFinite(w.maePct) ? w.maePct.toFixed(3) + '%' : '—'}</td>
-      <td class="ltr-num">${Number.isFinite(w.coverage80Pct) ? w.coverage80Pct.toFixed(1) + '%' : '—'}</td>
+      <td class="ltr-num">${revealed && Number.isFinite(w.actualTerminal) ? PriceFormatter.formatPrice(w.actualTerminal, decimals) : '—'}</td>
+      <td class="ltr-num">${revealed && Number.isFinite(w.maePct) ? w.maePct.toFixed(3) + '%' : '—'}</td>
+      <td class="ltr-num">${revealed && Number.isFinite(w.coverage80Pct) ? w.coverage80Pct.toFixed(1) + '%' : '—'}</td>
     </tr>`).join('') : '';
-  const summary = sameContext && replay.summary ? `
+  const summary = revealed && replay.summary ? `
     <div class="ci-fc-ladder-grid ltr-num">
       <div class="ci-fc-mini-stat"><span>Model</span><strong>${escapeHtml(replay.selectedModelId || 'AUTO')}</strong></div>
       <div class="ci-fc-mini-stat"><span>Mean MAE</span><strong>${replay.summary.meanMaePct.toFixed(3)}%</strong></div>
@@ -2463,13 +2515,15 @@ function renderHistoricalReplaySection(isFa, decimals) {
         </div>
         <div class="chip-group"><span class="ci-fc-ctrl-label">${isFa ? 'تعداد مبدأ:' : 'Windows:'}</span>${[3,5,10].map((count) => `<button type="button" class="chip ${windowCount === count ? 'active' : ''}" data-action="set-forecast-replay-windows" data-windows="${count}">${count}</button>`).join('')}</div>
         <button type="button" class="btn btn-sm btn-primary" data-action="run-forecast-replay" ${sameContext && replay.status === 'RUNNING' ? 'disabled' : ''}>${isFa ? 'اجرای بازپخش تاریخی' : 'Run Historical Replay'}</button>
+        ${sameContext && !revealed && replay.windows?.some((window) => window.forecastPoints?.length) ? `<button type="button" class="btn btn-sm" data-action="reveal-forecast-replay">${isFa ? 'نمایش نتیجهٔ واقعی' : 'Reveal Actual Results'}</button>` : ''}
         <button type="button" class="btn btn-sm" data-action="toggle-forecast-replay-playback" ${sameContext && replay.windows?.length > 1 ? '' : 'disabled'}>${state._forecastReplayPlaying ? (isFa ? 'توقف پخش' : 'Pause Playback') : (isFa ? 'پخش خودکار' : 'Play Replay')}</button>
       </div>
       <div class="row-between" style="gap:8px;flex-wrap:wrap;margin:8px 0;">
+        <label class="ci-fc-param-item ltr-num"><span>${isFa ? 'مبدأ دقیق UTC (اختیاری)' : 'Exact anchor UTC (optional)'}</span><input type="datetime-local" id="ci-forecast-replay-anchor" value="${escapeHtml(state.chartPreferences.forecastReplayAnchorUtc || '')}" /></label>
         <label class="ci-fc-param-item ltr-num"><span>${isFa ? 'از تاریخ UTC' : 'From UTC'}</span><input type="date" id="ci-forecast-replay-from" value="${escapeHtml(replayFromDate)}" /></label>
         <label class="ci-fc-param-item ltr-num"><span>${isFa ? 'تا تاریخ UTC' : 'To UTC'}</span><input type="date" id="ci-forecast-replay-to" value="${escapeHtml(replayToDate)}" /></label>
       </div>
-      ${sameContext ? `<span class="ci-fc-status-badge ${replay.status === 'COMPLETED' ? 'ci-fc-badge-valid' : 'ci-fc-badge-provisional'} ltr-num">${escapeHtml(replay.status)}</span><p style="font-size:11px;color:var(--text-muted);">${escapeHtml(replay.reason)}</p>${summary}<div style="overflow-x:auto;margin-top:8px;"><table class="ci-fc-table"><thead><tr><th>#</th><th>Model</th><th>Anchor UTC</th><th>Status</th><th>Predicted</th><th>Actual</th><th>MAE %</th><th>80% Cov.</th></tr></thead><tbody>${rows}</tbody></table></div>${selectedReplayWindow?.forecastPoints?.length ? `<div class="row-between" style="margin-top:10px;gap:8px;flex-wrap:wrap;"><strong>${isFa ? 'مسیر پیش‌بینی در برابر مسیر واقعی' : 'Forecast vs Actual · Selected Replay Window'}</strong><span class="ltr-num">${selectedReplayIndex + 1}/${replay.windows.length}</span></div><canvas id="forecast-replay-canvas" class="ci-fc-preview-canvas" style="margin-top:8px;min-height:220px;"></canvas><div style="font-size:10px;color:var(--text-muted);">${isFa ? 'خط بنفش/نارنجی: میانه پیش‌بینی · خط خاکستری نقطه‌چین: قیمت واقعی بعد از مبدأ' : 'Dashed forecast median vs dotted realized closes after the historical anchor.'}</div>` : ''}` : `<p style="font-size:11px;color:var(--text-muted);">${isFa ? 'برای نماد و تایم‌فریم فعلی هنوز بازپخش اجرا نشده است.' : 'No replay has been run for the current symbol/timeframe.'}</p>`}
+      ${sameContext ? `<span class="ci-fc-status-badge ${replay.status === 'COMPLETED' ? 'ci-fc-badge-valid' : 'ci-fc-badge-provisional'} ltr-num">${!revealed && replay.windows?.length ? (isFa ? 'مسیر ثبت شد' : 'Forecast recorded') : escapeHtml(replay.status)}</span><p style="font-size:11px;color:var(--text-muted);">${revealed || !replay.windows?.length ? escapeHtml(replay.reason) : ''}</p>${summary}<div style="overflow-x:auto;margin-top:8px;"><table class="ci-fc-table"><thead><tr><th>#</th><th>Model</th><th>Anchor UTC</th><th>Status</th><th>Predicted</th><th>Actual</th><th>MAE %</th><th>80% Cov.</th></tr></thead><tbody>${rows}</tbody></table></div>${selectedReplayWindow?.forecastPoints?.length ? `<div class="row-between" style="margin-top:10px;gap:8px;flex-wrap:wrap;"><strong>${isFa ? 'مسیر پیش‌بینی در برابر مسیر واقعی' : 'Forecast vs Actual · Selected Replay Window'}</strong><span class="ltr-num">${selectedReplayIndex + 1}/${replay.windows.length}</span></div><canvas id="forecast-replay-canvas" class="ci-fc-preview-canvas" style="margin-top:8px;min-height:220px;"></canvas><div style="font-size:10px;color:var(--text-muted);">${isFa ? 'خط بنفش/نارنجی: میانه پیش‌بینی · خط خاکستری نقطه‌چین: قیمت واقعی بعد از مبدأ' : 'Dashed forecast median vs dotted realized closes after the historical anchor.'}</div>` : ''}` : `<p style="font-size:11px;color:var(--text-muted);">${isFa ? 'برای نماد و تایم‌فریم فعلی هنوز بازپخش اجرا نشده است.' : 'No replay has been run for the current symbol/timeframe.'}</p>`}
       ${replayHistory.length ? `<div style="overflow-x:auto;margin-top:12px;"><strong style="font-size:11.5px;">${isFa ? 'مقایسه اجراهای ذخیره‌شده' : 'Saved Replay Run Comparison'}</strong><table class="ci-fc-table"><thead><tr><th>${isFa ? 'زمان UTC' : 'Run UTC'}</th><th>Model</th><th>${isFa ? 'بازه' : 'Range'}</th><th>${isFa ? 'وضعیت' : 'Status'}</th><th>MAE %</th><th>80% Cov.</th><th>Dir. Acc.</th></tr></thead><tbody>${replayHistory.map((item) => `<tr><td class="ltr-num">${new Date(item.generatedAtUtcMs).toISOString().slice(0, 16).replace('T', ' ')}</td><td class="ltr-num">${escapeHtml(item.selectedModelId || 'AUTO')}</td><td class="ltr-num">${escapeHtml(item.fromDate || '—')} → ${escapeHtml(item.toDate || '—')}</td><td class="ltr-num">${escapeHtml(item.status)}</td><td class="ltr-num">${item.summary ? item.summary.meanMaePct.toFixed(3) + '%' : '—'}</td><td class="ltr-num">${item.summary ? item.summary.meanCoverage80Pct.toFixed(1) + '%' : '—'}</td><td class="ltr-num">${item.summary ? item.summary.directionAccuracyPct.toFixed(1) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
     </div>
   `;

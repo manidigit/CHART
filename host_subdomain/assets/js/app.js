@@ -1564,7 +1564,7 @@ export function renderApp() {
           const replayCanvas = document.getElementById('forecast-replay-canvas');
           const replayPayload = {
             points: replayWindow.forecastPoints,
-            actualPoints: replayWindow.actualPoints || [],
+            actualPoints: replayResult.revealed === false ? [] : replayWindow.actualPoints || [],
             selectedChartModelId: replayWindow.modelId || 'ensemble',
             renderMode: 'FAN_CHART',
             modelTrajectories: [],
@@ -3794,9 +3794,14 @@ document.addEventListener('click', async (e) => {
     state.chartPreferences.forecastReplayWindowCount = [3, 5, 10].includes(requestedWindows) ? requestedWindows : 3;
     savePreferences();
     renderApp();
+  } else if (action === 'reveal-forecast-replay') {
+    if (state._forecastReplayResult?.windows?.length) state._forecastReplayResult.revealed = true;
+    renderApp();
   } else if (action === 'run-forecast-replay' && activeTab) {
     stopForecastReplayPlayback();
     const isFa = i18n.getCurrentLanguage() === 'fa';
+    const anchor = String(document.getElementById('ci-forecast-replay-anchor')?.value || '').trim();
+    state.chartPreferences.forecastReplayAnchorUtc = anchor;
     state.chartPreferences.forecastReplayFromDate = String(document.getElementById('ci-forecast-replay-from')?.value || '').trim();
     state.chartPreferences.forecastReplayToDate = String(document.getElementById('ci-forecast-replay-to')?.value || '').trim();
     savePreferences();
@@ -3813,6 +3818,8 @@ document.addEventListener('click', async (e) => {
     runHistoricalForecastReplay(activeTab, {
       selectedModelId: activeTab.structuralForecastModel || activeTab.selectedForecastModelId || state.chartPreferences.selectedForecastModelId || 'AUTO',
       maxWindows: Number(state.chartPreferences.forecastReplayWindowCount || 3),
+      anchorOpenTimeUtcMs: anchor ? Date.parse(anchor + 'Z') : null,
+      revealActual: false,
       fromDate: state.chartPreferences.forecastReplayFromDate,
       toDate: state.chartPreferences.forecastReplayToDate,
     })

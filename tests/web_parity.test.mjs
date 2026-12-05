@@ -6349,3 +6349,35 @@ test('FORECAST-SESSION-02: Actual bars align to the forecast clock and preserve 
   assert.equal(gaps.actualPoints[1], null);
   assert.equal(gaps.actualPoints[2].close, 102);
 });
+
+test('FORECAST-REPLAY-03: pinned-anchor forecasts cannot depend on future prices, timestamps or open bars', async () => {
+  const { runHistoricalForecastReplay } = await import('../host_subdomain/assets/js/views/forecastView.js');
+  const step = 60 * 60 * 1000;
+  const start = Date.UTC(2026, 8, 1);
+  const candles = Array.from({ length: 420 }, (_, index) => {
+    const close = 91000 + index * 6 + Math.sin(index / 7) * 230 + Math.cos(index / 17) * 190;
+    return { open_time_utc_ms: start + index * step, open: close - 7,
+      high: close + 30, low: close - 30, close, volume: 100 + index % 20, is_closed: true };
+  });
+  const tab = { symbolCode: 'BTCUSD', provider: 'tvdatafeed', timeframe: 'H1', candles };
+  const anchorOpenTimeUtcMs = candles[350].open_time_utc_ms;
+  const altered = candles.map((bar, index) => index > 350
+    ? { ...bar, close: bar.close + 500, ...(index === 352 ? { is_closed: false } : {}) }
+    : bar);
+  const shifted = altered.filter((bar, index) => index !== 353);
+  shifted.push({ ...altered.at(-1), open_time_utc_ms: altered.at(-1).open_time_utc_ms + step });
+  for (const selectedModelId of ['smc_prediction_js', 'structural_wave_js', 'naive_persistence']) {
+    const options = { selectedModelId, anchorOpenTimeUtcMs, horizonBars: 10, revealActual: false };
+    const original = await runHistoricalForecastReplay(tab, options);
+    const changed = await runHistoricalForecastReplay({ ...tab, candles: shifted }, options);
+    assert.equal(original.revealed, false);
+    assert.equal(original.windows[0].modelId, selectedModelId);
+    assert.equal(original.windows[0].forecastPoints.length, 10);
+    assert.deepEqual(original.windows[0].forecastPoints, changed.windows[0].forecastPoints);
+    assert.equal(original.windows[0].forecastHash, changed.windows[0].forecastHash);
+    assert.equal(changed.windows[0].status, 'DATA_GAP');
+    assert.equal(changed.windows[0].actualPoints[1], null);
+    assert.equal(changed.windows[0].actualPoints[2], null);
+    assert.notEqual(changed.windows[0].actualPoints[0].close, original.windows[0].actualPoints[0].close);
+  }
+});
