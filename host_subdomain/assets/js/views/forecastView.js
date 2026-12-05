@@ -13,6 +13,9 @@ import {
   PATH_SEMANTICS,
   normalizeRenderMode,
   clampHorizonBars,
+  canonicalJson,
+  sha256Hex,
+  resolveCalendarSpec,
 } from '../forecast/forecastContract.js?v=1.47.41';
 import { defaultForecastRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.41';
 import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.41';
@@ -876,6 +879,60 @@ export function bindForecastCanvasHover(
   });
 }
 
+
+
+export function createLiveForecastSession(activeTab, horizon, note, now = Date.now()) {
+  const { symbolCode, provider = 'tvdatafeed', timeframe } = activeTab;
+  const closed = (candles, tf) => structuredClone((candles || []).filter((candle) =>
+    candle.is_closed !== false && PriceFormatter.isCandleClosed(
+      Number(candle.open_time_utc_ms), tf, now, symbolCode
+    )
+  ));
+  const cached = (tf) => tf ? getCachedOrAggregatedCandles(symbolCode, provider, tf) : [];
+  const candles = closed(activeTab.candles?.length ? activeTab.candles : cached(timeframe), timeframe);
+  const higherTimeframe = resolveHigherTimeframe(timeframe) || '';
+  const lowerTimeframe = resolveLowerTimeframeInfo(timeframe)?.timeframe || '';
+  const higherTimeframeCandles = closed(cached(higherTimeframe), higherTimeframe);
+  const lowerTimeframeCandles = closed(cached(lowerTimeframe), lowerTimeframe);
+  if (state.chartPreferences?.forecastPluginConfig) {
+    defaultForecastRegistry.applyConfig(state.chartPreferences.forecastPluginConfig);
+  }
+  const calendarSpec = resolveCalendarSpec(symbolCode, provider);
+  const modelConfig = defaultForecastRegistry.serializeConfigForHash();
+  const result = ForecastEngine.project(candles, {
+    symbolCode, providerId: provider, timeframe, horizonBars: horizon, calendarSpec,
+    higherTimeframe, higherTimeframeCandles, lowerTimeframe, lowerTimeframeCandles,
+    registry: defaultForecastRegistry, anchorNowMs: now, generatedAtUtcMs: now,
+  });
+  if (result.status === FORECAST_STATUS.DATA_NOT_READY) return null;
+
+  const runs = (result.modelTrajectories || []).map((run) => {
+    const status = run.status === MODEL_EXECUTION_STATUS.SUCCESS && run.points?.length === result.horizonBars
+      ? 'SUCCESS' : String(run.status).startsWith('SKIPPED') ? 'SKIPPED' : 'FAILED';
+    const points = status === 'SUCCESS' ? run.points : [];
+    return {
+      modelId: run.modelId, version: run.modelVersion, status, reason: status === 'SUCCESS' ? null :
+        (run.reason || 'Model did not produce a complete path'), inputHash: result.inputHash,
+      governance: run.governanceTier || null, pathSemantics: run.pathSemantics || null,
+      points, forecastHash: status === 'SUCCESS' ? sha256Hex(canonicalJson(points)) : null,
+    };
+  });
+  if (!runs.length) return null;
+  const bounds = PriceFormatter.getSessionBucketBounds(result.anchorOpenTimeUtcMs, timeframe, symbolCode);
+  const anchorCloseTimeUtcMs = bounds.sessionAnchored ? bounds.closeMs :
+    result.anchorOpenTimeUtcMs + PriceFormatter.stepMilliseconds(timeframe);
+  const snapshot = { candles, higherTimeframe, higherTimeframeCandles, lowerTimeframe, lowerTimeframeCandles, modelConfig, calendarSpec };
+  const successCount = runs.filter((run) => run.status === 'SUCCESS').length;
+  return {
+    sessionId: crypto.randomUUID(), schemaVersion: 1, mode: 'LIVE', createdAtUtc: new Date(now).toISOString(),
+    symbol: symbolCode, provider, priceBasis: result.dataProvenance?.priceBasis || 'MID_OHLC',
+    timeframe, horizonBars: result.horizonBars, anchorOpenTimeUtcMs: result.anchorOpenTimeUtcMs, anchorClose: result.anchorClose,
+    anchorCloseTimeUtcMs, inputHash: result.inputHash, snapshotHash: sha256Hex(canonicalJson(snapshot)), snapshot,
+    calendarVersion: result.calendarSpec?.calendarVersion, requestedModelIds: runs.map((run) => run.modelId),
+    executionStatus: successCount === runs.length ? 'COMPLETE' : successCount ? 'PARTIAL' : 'FAILED',
+    engineVersion: result.engineVersion, note, runs,
+  };
+}
 
 export function mountForecastComparison(container, { result, candles, decimals, isDark, isFa }) {
   if (!container) return;

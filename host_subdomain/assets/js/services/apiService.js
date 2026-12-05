@@ -1014,6 +1014,17 @@ export async function downloadWorkspaceSync() {
   return false;
 }
 
+export async function saveForecastSession(session, token) {
+  if (!token || localStorage.getItem('ci_session_token') !== token) return false;
+  const response = await fetch('./api/v1/forecast_ledger_sync.php?action=save_session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ session }),
+  });
+  const result = await response.json();
+  return response.ok && result?.ok === true && result.data?.sessionId === session.sessionId;
+}
+
 export async function uploadForecastLedgerSync() {
   if (state.isForecastLedgerSyncing) {
     pendingForecastLedgerSync = true;

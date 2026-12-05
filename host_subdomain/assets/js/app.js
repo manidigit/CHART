@@ -52,6 +52,7 @@ import {
   uploadWorkspaceSync,
   downloadWorkspaceSync,
   uploadForecastLedgerSync,
+  saveForecastSession,
   downloadForecastLedgerSync,
   loginOrRegisterOwner,
   updateOwnerEmailOnServer,
@@ -103,8 +104,8 @@ import {
   renderSymbolBadge,
 } from './views/watchlistView.js?v=1.47.41';
 import { renderSettingsModal } from './views/settingsView.js?v=1.47.41';
-import { mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.41';
-import { adaptNativeModelTrajectory } from './forecast/forecastContract.js?v=1.47.41';
+import { createLiveForecastSession, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.41';
+import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.41';
 import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.41';
 import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.41';
 import { defaultForecastLedger } from './forecast/forecastLedger.js?v=1.47.41';
@@ -139,6 +140,36 @@ function applyTheme() {
   }
   safeLocalStorageSet('ci_theme_dark', state.isDarkTheme ? 'true' : 'false');
 }
+
+let pendingForecastSession = null;
+let forecastSessionStorageKey = '';
+
+function restorePendingForecastSession(token) {
+  const key = token ? `ci_pending_forecast_${sha256Hex(token)}` : '';
+  if (key === forecastSessionStorageKey) return;
+  forecastSessionStorageKey = key;
+  pendingForecastSession = null;
+  try {
+    const session = key && JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (session?.sessionId) pendingForecastSession = { token, session };
+  } catch {
+    // The current page can still retry in memory when storage is disabled.
+  }
+}
+
+function persistPendingForecastSession(session) {
+  if (!forecastSessionStorageKey) return;
+  try {
+    if (session) sessionStorage.setItem(forecastSessionStorageKey, JSON.stringify(session));
+    else sessionStorage.removeItem(forecastSessionStorageKey);
+  } catch {
+    // Keep the in-memory request available for retry if browser storage is full.
+  }
+}
+let forecastSessionStage = '';
+let forecastSessionAttempt = 0;
+let lastForecastSession = null;
+let forecastSessionMessage = '';
 
 function getActiveTab() {
   return state.openTabs.find((t) => t.tabId === state.activeTabId) || state.openTabs[0] || null;
@@ -1045,6 +1076,7 @@ function renderFallbackErrorBoundary(err) {
 }
 
 function renderForecastWorkspaceContent(activeTab) {
+  restorePendingForecastSession(localStorage.getItem('ci_session_token'));
   const isFa = i18n.getCurrentLanguage() === 'fa';
   defaultForecastRegistry.applyConfig(state.chartPreferences.forecastPluginConfig);
   const activeCode = activeTab?.symbolCode || state.symbols.find((s) => s.inWatchlist)?.symbolCode || 'SPOTBRENT';
@@ -1380,6 +1412,14 @@ function renderForecastWorkspaceContent(activeTab) {
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%;">
+            <label>${isFa ? 'یادداشت جلسه' : 'Session note'} <input data-forecast-session-note maxlength="500" ${forecastSessionStage ? 'disabled' : ''}></label>
+            <button type="button" class="btn btn-sm btn-primary" data-action="run-save-forecast-session" ${!activeTab || forecastSessionStage || pendingForecastSession ? 'disabled' : ''}>
+              ${isFa ? 'اجرا و ثبت همهٔ مدل‌ها' : 'Run & Save All Models'}
+            </button>
+            ${forecastSessionStage === 'preparing' ? `<button type="button" class="btn btn-sm" data-action="cancel-forecast-session">${isFa ? 'لغو' : 'Cancel'}</button>` : ''}
+            ${pendingForecastSession && !forecastSessionStage ? `<button type="button" class="btn btn-sm" data-action="retry-save-forecast-session">${isFa ? 'تلاش دوباره برای ثبت' : 'Retry Save'}</button>` : ''}
+            <span role="status" data-forecast-session-status>${escapeHtml(forecastSessionMessage)}</span>
+            ${lastForecastSession?.token === localStorage.getItem('ci_session_token') ? `<details><summary>${isFa ? 'نتیجهٔ مدل‌ها' : 'Model results'}</summary><ul>${lastForecastSession.session.runs.map((run) => `<li>${escapeHtml(run.modelId)} · ${escapeHtml(run.status)}${run.reason ? ` · ${escapeHtml(run.reason)}` : ''}</li>`).join('')}</ul></details>` : ''}
             <button type="button" class="btn btn-sm" data-action="record-forecast-snapshot">
               ${isFa ? 'ثبت فقط مدل فعال' : 'Save Active Model Only'}
             </button>
@@ -3261,6 +3301,73 @@ document.addEventListener('click', async (e) => {
     syncIndicatorsAcrossTabsAndPrefs(activeTab);
     renderApp();
     redrawActiveCanvas();
+  } else if (action === 'cancel-forecast-session' && forecastSessionStage === 'preparing') {
+    forecastSessionAttempt++;
+    forecastSessionStage = '';
+    forecastSessionMessage = i18n.getCurrentLanguage() === 'fa' ? 'اجرا لغو شد.' : 'Run cancelled.';
+    renderApp();
+  } else if (action === 'run-save-forecast-session' || action === 'retry-save-forecast-session') {
+    if (forecastSessionStage || !activeTab || !state.isAuthenticated) return;
+    const isFa = i18n.getCurrentLanguage() === 'fa';
+    const token = localStorage.getItem('ci_session_token');
+    if (!token) return;
+    if (pendingForecastSession && pendingForecastSession.token !== token) pendingForecastSession = null;
+    const retry = action === 'retry-save-forecast-session';
+    if (retry && !pendingForecastSession) {
+      forecastSessionMessage = isFa ? 'جلسهٔ قابل ثبت برای این ورود وجود ندارد.' : 'No pending session for this sign-in.';
+      renderApp();
+      return;
+    }
+    const note = document.querySelector('[data-forecast-session-note]')?.value.trim().slice(0, 500) || '';
+    if (!retry) {
+      const attempt = ++forecastSessionAttempt;
+      forecastSessionStage = 'preparing';
+      forecastSessionMessage = isFa ? 'در حال آماده‌سازی جلسه…' : 'Preparing session…';
+      renderApp();
+      // Allow the browser to paint the status and process a cancel before native inference starts.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (attempt !== forecastSessionAttempt) return;
+      if (localStorage.getItem('ci_session_token') !== token) {
+        forecastSessionStage = '';
+        forecastSessionMessage = '';
+        renderApp();
+        return;
+      }
+    }
+    forecastSessionStage = 'saving';
+    const progress = document.querySelector('[data-forecast-session-status]');
+    if (progress) progress.textContent = isFa ? 'در حال اجرا و ثبت جلسه…' : 'Running and saving session…';
+    document.querySelector('[data-action="cancel-forecast-session"]')?.remove();
+    try {
+      if (!retry) {
+        const horizon = Number(activeTab.structuralForecastHorizonBars || state.chartPreferences.structuralForecastHorizonBars || activeTab.forecastHorizonBars || 30);
+        const session = createLiveForecastSession(activeTab, horizon, note);
+        if (!session) throw new Error('DATA_NOT_READY');
+        pendingForecastSession = { token, session };
+        lastForecastSession = pendingForecastSession;
+        persistPendingForecastSession(session);
+      }
+      const { session } = pendingForecastSession;
+      const saved = await saveForecastSession(session, token);
+      if (!saved) throw new Error('SAVE_FAILED');
+      if (pendingForecastSession?.session === session) {
+        pendingForecastSession = null;
+        persistPendingForecastSession(null);
+      }
+      const successes = session.runs.filter((run) => run.status === 'SUCCESS').length;
+      forecastSessionMessage = isFa
+        ? `جلسه ذخیره شد. ${successes} از ${session.runs.length} مدل موفق بود.`
+        : `Session saved. ${successes} of ${session.runs.length} models succeeded.`;
+    } catch (error) {
+      forecastSessionMessage = pendingForecastSession
+        ? (isFa ? 'ثبت روی سرور تأیید نشد. دوباره تلاش کنید.' : 'Server save not confirmed. Retry to save the same session.')
+        : error.message === 'DATA_NOT_READY'
+          ? (isFa ? 'دادهٔ کافی برای اجرای مدل‌ها در دسترس نیست.' : 'Forecast data is not ready.')
+          : (isFa ? 'اجرای گروهی ناموفق بود.' : 'The model run failed.');
+    } finally {
+      forecastSessionStage = '';
+      renderApp();
+    }
   } else if (action === 'record-forecast-snapshot') {
     const result = state._lastForecastResult;
     const activePayload = state._forecastCanvasPayload;

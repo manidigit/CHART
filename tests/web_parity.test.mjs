@@ -6293,4 +6293,34 @@ test('RIGHT-EDGE-DECONFLICTION-01: Reserves dynamic right whitespace, aligns can
   }
 });
 
-
+test('FORECAST-SESSION-01: Live batch uses one closed snapshot, records paths, and gives each run a distinct session ID', async () => {
+  const { createLiveForecastSession } = await import('../host_subdomain/assets/js/views/forecastView.js');
+  const step = 15 * 60 * 1000;
+  const now = Date.UTC(2026, 11, 5, 12, 0);
+  const candles = Array.from({ length: 720 }, (_, index) => {
+    const close = 90000 + index * 3 + Math.sin(index / 8) * 90;
+    return { open_time_utc_ms: now - (720 - index) * step, open: close - 2,
+      high: close + 25, low: close - 25, close, volume: 100 + index % 20, is_closed: true };
+  });
+  const tab = { symbolCode: 'BTCUSDT', provider: 'tvdatafeed', timeframe: 'M15',
+    candles: [...candles, { ...candles.at(-1), open_time_utc_ms: now, is_closed: false }] };
+  const first = createLiveForecastSession(tab, 15, 'fixture', now);
+  const second = createLiveForecastSession(tab, 15, 'fixture', now);
+  assert.ok(first);
+  assert.notEqual(first.sessionId, second.sessionId);
+  assert.equal(first.inputHash, second.inputHash);
+  assert.equal(first.snapshotHash, second.snapshotHash);
+  assert.equal(first.anchorOpenTimeUtcMs, now - step);
+  assert.equal(first.anchorCloseTimeUtcMs, now);
+  assert.equal(first.snapshot.candles.length, 720);
+  assert.ok(first.runs.some((run) => run.status === 'SUCCESS'));
+  assert.equal(new Set(first.requestedModelIds).size, first.runs.length);
+  for (const run of first.runs) {
+    assert.equal(run.inputHash, first.inputHash);
+    assert.equal(run.points.length, run.status === 'SUCCESS' ? 15 : 0);
+    if (run.status === 'SUCCESS') assert.match(run.forecastHash, /^[a-f0-9]{64}$/);
+    else assert.ok(run.reason);
+  }
+  tab.candles[0].close = 1;
+  assert.notEqual(first.snapshot.candles[0].close, tab.candles[0].close);
+});

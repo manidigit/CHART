@@ -85,10 +85,17 @@ if ($pdo !== null) {
     } catch (\Throwable) {}
 }
 
-$rawBody = file_get_contents('php://input');
+$sessionAction = (string) ($_GET['action'] ?? '');
+$isSessionRequest = in_array($sessionAction, ['save_session', 'get_session'], true);
+$rawBody = $isSessionRequest
+    ? file_get_contents('php://input', false, null, 0, 4 * 1024 * 1024 + 1)
+    : file_get_contents('php://input');
+if ($isSessionRequest && is_string($rawBody) && strlen($rawBody) > 4 * 1024 * 1024) {
+    ApiEnvelope::sendError('SESSION_TOO_LARGE', 'error_invalid_parameters', 413);
+}
 $payload = is_string($rawBody) && $rawBody !== '' ? (json_decode($rawBody, true) ?? []) : [];
 
-$token = trim((string) ($payload['session_token'] ?? ($_GET['token'] ?? '')));
+$token = $isSessionRequest ? '' : trim((string) ($payload['session_token'] ?? ($_GET['token'] ?? '')));
 if ($token === '') {
     $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
     if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
@@ -140,10 +147,100 @@ if (!$ownerRegistered && is_file($ownerFile)) {
 }
 
 if ($username === null || $username === '') {
-    if ($ownerRegistered) {
+    if ($ownerRegistered || $isSessionRequest) {
         ApiEnvelope::sendError('UNAUTHORIZED', 'error_invalid_credentials', 401);
     }
     $username = 'owner';
+}
+
+
+if ($isSessionRequest) {
+    $method = $_SERVER['REQUEST_METHOD'];
+    $expectedMethod = $sessionAction === 'save_session' ? 'POST' : 'GET';
+    if ($method !== $expectedMethod) {
+        ApiEnvelope::sendError('METHOD_NOT_ALLOWED', 'error_invalid_parameters', 405);
+    }
+    if ($pdo === null) {
+        ApiEnvelope::sendError('SESSION_STORAGE_UNAVAILABLE', 'error_server_error', 503);
+    }
+    $session = $payload['session'] ?? null;
+    $sessionId = $method === 'POST' ? ($session['sessionId'] ?? null) : ($_GET['id'] ?? null);
+    if (!is_string($sessionId) || !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/', $sessionId)) {
+        ApiEnvelope::sendError('INVALID_SESSION_ID', 'error_invalid_parameters', 400);
+    }
+    if ($method === 'POST') {
+        $runs = $session['runs'] ?? null;
+        $horizon = $session['horizonBars'] ?? null;
+        $inputHash = $session['inputHash'] ?? null;
+        if (($session['schemaVersion'] ?? null) !== 1 || ($session['mode'] ?? null) !== 'LIVE' ||
+            !is_int($horizon) || $horizon < 1 || $horizon > 120 ||
+            !is_string($inputHash) || !preg_match('/\A[0-9a-f]{64}\z/', $inputHash) ||
+            !is_array($session['snapshot']['candles'] ?? null) || !$session['snapshot']['candles'] ||
+            !is_int($session['anchorOpenTimeUtcMs'] ?? null) || $session['anchorOpenTimeUtcMs'] <= 0 ||
+            !is_array($runs) || count($runs) < 1 || count($runs) > 64 ||
+            !is_string($session['note'] ?? null) || strlen($session['note']) > 2000) {
+            ApiEnvelope::sendError('INVALID_FORECAST_SESSION', 'error_invalid_parameters', 400);
+        }
+        $ids = [];
+        foreach ($runs as $run) {
+            $id = $run['modelId'] ?? null;
+            $status = $run['status'] ?? null;
+            $points = $run['points'] ?? null;
+            if (!is_string($id) || !preg_match('/\A[a-zA-Z0-9_-]{1,64}\z/', $id) ||
+                in_array($id, $ids, true) || !in_array($status, ['SUCCESS', 'FAILED', 'SKIPPED'], true) ||
+                ($run['inputHash'] ?? null) !== $inputHash || !is_array($points) ||
+                count($points) !== ($status === 'SUCCESS' ? $horizon : 0)) {
+                ApiEnvelope::sendError('INVALID_MODEL_RUN', 'error_invalid_parameters', 400);
+            }
+            $ids[] = $id;
+        }
+        if (($session['requestedModelIds'] ?? null) !== $ids) {
+            ApiEnvelope::sendError('INVALID_MODEL_SET', 'error_invalid_parameters', 400);
+        }
+    }
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS prediction_forecast_sessions (
+            username VARCHAR(64) NOT NULL,
+            session_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            payload_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            session_json MEDIUMTEXT NOT NULL,
+            created_at_utc DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (username, session_id),
+            INDEX idx_forecast_session_user_date (username, created_at_utc)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        if ($method === 'POST') {
+            $json = json_encode($session, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $hash = hash('sha256', $json);
+            $insert = $pdo->prepare(
+                'INSERT INTO prediction_forecast_sessions (username, session_id, payload_hash, session_json)
+                 VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE session_id = session_id'
+            );
+            $insert->execute([$username, $sessionId, $hash, $json]);
+        }
+        $find = $pdo->prepare(
+            'SELECT payload_hash, session_json FROM prediction_forecast_sessions WHERE username = ? AND session_id = ?'
+        );
+        $find->execute([$username, $sessionId]);
+        $stored = $find->fetch();
+        if (!$stored) {
+            ApiEnvelope::sendError('SESSION_NOT_FOUND', 'error_invalid_parameters', 404);
+        }
+        if ($method === 'POST') {
+            if (!hash_equals($stored['payload_hash'], $hash)) {
+                ApiEnvelope::sendError('SESSION_ID_CONFLICT', 'error_invalid_parameters', 409);
+            }
+            ApiEnvelope::sendSuccess(['sessionId' => $sessionId], 'status_forecast_ledger_synced');
+        }
+        ApiEnvelope::sendSuccess(
+            ['session' => json_decode($stored['session_json'], true, 512, JSON_THROW_ON_ERROR)],
+            'status_forecast_ledger_synced'
+        );
+    } catch (\Throwable $error) {
+        error_log('Forecast session storage error: ' . $error->getMessage());
+        ApiEnvelope::sendError('SESSION_STORAGE_UNAVAILABLE', 'error_server_error', 503);
+    }
+    exit;
 }
 
 function ci_load_cloud_ledger(?\PDO $pdo, string $username, string $ledgerFile): array
