@@ -6102,3 +6102,194 @@ test('MSB-OB-TOOLKIT: Momentum Z-Score gated MSBs, scored OB/HP-OB (>=80%), Reli
   }
 });
 
+test('RIGHT-EDGE-DECONFLICTION-01: Reserves dynamic right whitespace, aligns candlesPlotW coordinates, and places MSB HUD clear of latest candles and right-docked labels', async () => {
+  const {
+    computeRightWhitespaceSlots,
+    selectMsbHudPlacement,
+    renderCandlestickCanvas,
+  } = await import('../host_subdomain/assets/js/components/chartRenderer.js');
+
+  // 1. Dynamic right whitespace calculation across offset / overlay / forecast states
+  const wsPlain = computeRightWhitespaceSlots({
+    visibleLength: 48,
+    visibleCount: 48,
+    totalCandles: 200,
+    offset: 0,
+    forecastHorizonSlots: 0,
+    hasRightOverlays: false,
+  });
+  assert.ok(wsPlain.rightMarginSlots >= 5 && wsPlain.effectiveSlots === 48 + wsPlain.rightMarginSlots);
+
+  const wsWithOverlays = computeRightWhitespaceSlots({
+    visibleLength: 48,
+    visibleCount: 48,
+    totalCandles: 200,
+    offset: 0,
+    forecastHorizonSlots: 0,
+    hasRightOverlays: true,
+  });
+  assert.ok(wsWithOverlays.rightMarginSlots >= 7 && wsWithOverlays.rightMarginSlots > wsPlain.rightMarginSlots);
+
+  const wsZoomedOut = computeRightWhitespaceSlots({
+    visibleLength: 120,
+    visibleCount: 120,
+    totalCandles: 300,
+    offset: 0,
+    forecastHorizonSlots: 0,
+    hasRightOverlays: true,
+  });
+  assert.ok(wsZoomedOut.rightMarginSlots > wsWithOverlays.rightMarginSlots, 'Margin should scale proportionally on zoomed-out charts');
+
+  const wsScrolled = computeRightWhitespaceSlots({
+    visibleLength: 48,
+    visibleCount: 48,
+    totalCandles: 200,
+    offset: 12,
+    forecastHorizonSlots: 0,
+    hasRightOverlays: true,
+  });
+  assert.equal(wsScrolled.rightMarginSlots, 0, 'Historical scrollback (offset > 0) must not add trailing right margin');
+  assert.equal(wsScrolled.effectiveSlots, 48);
+
+  const wsForecast = computeRightWhitespaceSlots({
+    visibleLength: 48,
+    visibleCount: 48,
+    totalCandles: 200,
+    offset: 0,
+    forecastHorizonSlots: 16,
+    hasRightOverlays: true,
+  });
+  assert.equal(wsForecast.rightMarginSlots, 2, 'Active forecast already projects right space and only keeps a 2-slot buffer');
+  assert.equal(wsForecast.effectiveSlots, 48 + 16 + 2);
+
+  // 2. Smart 4-corner MSB HUD placement avoids high right candles & right label lane
+  const upCandles = Array.from({ length: 48 }, (_, i) => {
+    const base = 100 + i * 1.1;
+    return { high: base + 1.2, low: base - 0.8 };
+  });
+  const hudUp = selectMsbHudPlacement({
+    chartW: 900,
+    chartH: 400,
+    topPad: 16,
+    cardW: 164,
+    cardH: 88,
+    visible: upCandles,
+    idxToX: (i) => (i + 0.5) * (900 / 57),
+    priceToY: (p) => 16 + 400 * (1 - (p - 98) / 60),
+    bodyW: 9,
+    rightLabelLaneW: 86,
+    estVolBadgeRect: { x: 800, y: 20, w: 94, h: 18 },
+    hasBottomLeftPill: false,
+    hasVolumeProfile: true,
+    vrvpMaxW: 72,
+  });
+  assert.equal(hudUp.corner, 'bottom-right', 'Uptrend finishing in top-right must automatically move HUD to bottom-right');
+  assert.ok(hudUp.x + hudUp.w <= 900 - 86, 'HUD must stay inset to the left of right-docked level labels');
+
+  const downCandles = Array.from({ length: 48 }, (_, i) => {
+    const base = 152 - i * 1.1;
+    return { high: base + 0.8, low: base - 1.2 };
+  });
+  const hudDown = selectMsbHudPlacement({
+    chartW: 900,
+    chartH: 400,
+    topPad: 16,
+    cardW: 164,
+    cardH: 88,
+    visible: downCandles,
+    idxToX: (i) => (i + 0.5) * (900 / 57),
+    priceToY: (p) => 16 + 400 * (1 - (p - 98) / 60),
+    bodyW: 9,
+    rightLabelLaneW: 86,
+    estVolBadgeRect: { x: 800, y: 20, w: 94, h: 18 },
+    hasBottomLeftPill: false,
+    hasVolumeProfile: true,
+    vrvpMaxW: 72,
+  });
+  assert.equal(hudDown.corner, 'top-right', 'Downtrend finishing in bottom-right must keep HUD in clear top-right slot');
+  assert.ok(hudDown.x + hudDown.w <= 900 - 86);
+
+  // 3. Full renderCandlestickCanvas check with MSB+OB, Pivots, S/R, and Volume Profile active on uptrending M15 bars
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  globalThis.window = { devicePixelRatio: 1 };
+  globalThis.document = { documentElement: { dataset: {} }, body: { classList: { add() {}, remove() {} } } };
+  try {
+    const mockCtx = new Proxy(
+      {},
+      {
+        get(_, prop) {
+          if (prop === 'measureText') return (t) => ({ width: String(t).length * 6.5 });
+          if (prop === 'createLinearGradient') return () => ({ addColorStop() {} });
+          return () => {};
+        },
+        set() {
+          return true;
+        },
+      }
+    );
+    const mockCanvas = {
+      parentElement: { clientWidth: 1000, clientHeight: 520 },
+      getBoundingClientRect: () => ({ width: 1000, height: 520 }),
+      style: {},
+      getContext: () => mockCtx,
+    };
+    const m15Ms = 15 * 60_000;
+    const t0 = Date.parse('2026-11-10T00:00:00Z');
+    const trendBars = Array.from({ length: 100 }, (_, i) => {
+      const base = 100 + i * 0.45 + Math.sin(i * 0.4) * 0.5;
+      return {
+        open_time_utc_ms: t0 + i * m15Ms,
+        open: base - 0.15,
+        high: base + 0.55,
+        low: base - 0.45,
+        close: base + 0.25,
+        volume: 150 + (i % 7) * 20,
+        is_closed: true,
+      };
+    });
+    const tab = {
+      tabId: 'tab_right_margin_check',
+      symbolCode: 'MU',
+      timeframe: 'M15',
+      decimals: 2,
+      visibleCount: 48,
+      scrollOffset: 0,
+      candles: trendBars,
+      drawings: [],
+      showVolume: true,
+      showVolumeProfile: true,
+      showPivotPoints: true,
+      showSrZones: true,
+      showMsbOb: true,
+      msbShowDashboard: true,
+      msbShowSessions: true,
+      msbZScoreThreshold: 0.5,
+    };
+
+    renderCandlestickCanvas(mockCanvas, tab, { getCurrentLanguage: () => 'en', t: (k) => k });
+    const meta = mockCanvas._chartMeta;
+    const layout = mockCanvas._chartLayout;
+    assert.ok(meta && layout, 'Canvas must expose _chartMeta and _chartLayout');
+    assert.ok(meta.rightMarginSlots >= 7, `Expected >= 7 right margin slots with active right overlays, got ${meta.rightMarginSlots}`);
+    assert.ok(meta.candlesPlotW < meta.chartW, 'candlesPlotW must be strictly smaller than chartW when right margin is active');
+    const lastVisibleBar = meta.visible[meta.visible.length - 1];
+    const expectedLastX = (meta.visible.length - 0.5) * meta.slotW;
+    assert.ok(
+      Math.abs(layout.timeToX(lastVisibleBar.open_time_utc_ms) - expectedLastX) < 0.5,
+      'Drawing geometry timeToX must match candle slot coordinate using candlesPlotW'
+    );
+    assert.ok(meta.msbHudRect, 'MSB & OB Toolkit HUD rect must be tracked in _chartMeta');
+    assert.ok(
+      meta.msbHudRect.x + meta.msbHudRect.w <= meta.chartW - meta.rightEdgeLaneW + 0.5,
+      'MSB HUD must remain clear of rightEdgeLaneW'
+    );
+  } finally {
+    if (prevWin === undefined) delete globalThis.window;
+    else globalThis.window = prevWin;
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});
+
+

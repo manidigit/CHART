@@ -11,6 +11,7 @@ import es.manico.chartintelligence.algorithms.VolumeType
 import es.manico.chartintelligence.data.model.CandleBar
 import es.manico.chartintelligence.data.model.ChartDrawing
 import es.manico.chartintelligence.data.model.ProviderId
+import es.manico.chartintelligence.ui.components.Phase2IndicatorRenderer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -737,5 +738,112 @@ class Phase1AlgorithmsTest {
         // TRs are 3, 4, 3. Initial ATR=(3+4)/2=3.5; Wilder update=(3.5+3)/2=3.25.
         assertEquals(3.5, atr[1]!!, 1e-9)
         assertEquals(3.25, atr[2]!!, 1e-9)
+    }
+
+    @Test
+    fun rightEdgeWhitespace_andSmartMsbHudPlacement() {
+        val (plainMargin, plainEffective) = Phase2IndicatorRenderer.computeRightWhitespaceSlots(
+            visibleCount = 48,
+            requestedVisibleCount = 48,
+            totalCandles = 200,
+            scrollOffsetFromRight = 0,
+            hasRightOverlays = false
+        )
+        assertTrue("Plain chart must reserve >= 5 right slots", plainMargin >= 5)
+        assertEquals(48 + plainMargin, plainEffective)
+
+        val (overlayMargin, overlayEffective) = Phase2IndicatorRenderer.computeRightWhitespaceSlots(
+            visibleCount = 48,
+            requestedVisibleCount = 48,
+            totalCandles = 200,
+            scrollOffsetFromRight = 0,
+            hasRightOverlays = true
+        )
+        assertTrue("Chart with right overlays must reserve >= 7 slots", overlayMargin >= 7)
+        assertTrue(overlayMargin > plainMargin)
+        assertEquals(48 + overlayMargin, overlayEffective)
+
+        val (scrolledMargin, scrolledEffective) = Phase2IndicatorRenderer.computeRightWhitespaceSlots(
+            visibleCount = 48,
+            requestedVisibleCount = 48,
+            totalCandles = 200,
+            scrollOffsetFromRight = 10,
+            hasRightOverlays = true
+        )
+        assertEquals(0, scrolledMargin)
+        assertEquals(48, scrolledEffective)
+
+        val m15Ms = 15L * 60_000L
+        val t0 = Instant.parse("2026-11-10T00:00:00Z").toEpochMilli()
+        val upBars = (0 until 48).map { i ->
+            val base = 100.0 + i * 1.1
+            CandleValidatorAlgorithm.sanitizeAndValidate(
+                rawOpenTimeMillis = t0 + i * m15Ms,
+                timeframe = "M15",
+                open = BigDecimal.valueOf(base - 0.2),
+                high = BigDecimal.valueOf(base + 1.2),
+                low = BigDecimal.valueOf(base - 0.8),
+                close = BigDecimal.valueOf(base + 0.4),
+                volume = BigDecimal.valueOf(150.0)
+            )!!
+        }
+        val plotW = 900f
+        val slotW = plotW / overlayEffective.toFloat()
+        val candlesPlotW = upBars.size * slotW
+        assertTrue(candlesPlotW < plotW)
+        val lastBarCanvasX = DrawingGeometryAlgorithm.timeUtcToCanvasX(
+            timeUtcMillis = upBars.last().openTimeUtcMillis,
+            visibleTimestamps = upBars.map { it.openTimeUtcMillis },
+            timeframeStepMillis = m15Ms,
+            canvasWidth = candlesPlotW
+        )
+        val expectedLastSlotCenter = (upBars.size - 0.5f) * slotW
+        assertEquals(expectedLastSlotCenter, lastBarCanvasX, 0.5f)
+
+        val upDecision = Phase2IndicatorRenderer.selectMsbHudPlacement(
+            plotWidthPx = plotW,
+            pricePaneHeightPx = 420f,
+            cardWidthPx = 180f,
+            cardHeightPx = 110f,
+            marginPx = 12f,
+            rightLabelReservePx = 120f,
+            hasBottomLeftPill = false,
+            bottomLeftPillReservePx = 48f,
+            visibleSlice = upBars,
+            slotW = slotW,
+            bodyW = slotW * 0.68f,
+            priceToY = { p -> 420f * (1f - ((p - 98.0) / 60.0).toFloat()) }
+        )
+        assertEquals(Phase2IndicatorRenderer.HudCorner.BOTTOM_END, upDecision.corner)
+        assertTrue("HUD must clear rightLabelReservePx", upDecision.rectPx.right <= plotW - 120f + 1f)
+
+        val downBars = (0 until 48).map { i ->
+            val base = 152.0 - i * 1.1
+            CandleValidatorAlgorithm.sanitizeAndValidate(
+                rawOpenTimeMillis = t0 + i * m15Ms,
+                timeframe = "M15",
+                open = BigDecimal.valueOf(base + 0.2),
+                high = BigDecimal.valueOf(base + 0.8),
+                low = BigDecimal.valueOf(base - 1.2),
+                close = BigDecimal.valueOf(base - 0.4),
+                volume = BigDecimal.valueOf(150.0)
+            )!!
+        }
+        val downDecision = Phase2IndicatorRenderer.selectMsbHudPlacement(
+            plotWidthPx = plotW,
+            pricePaneHeightPx = 420f,
+            cardWidthPx = 180f,
+            cardHeightPx = 110f,
+            marginPx = 12f,
+            rightLabelReservePx = 120f,
+            hasBottomLeftPill = false,
+            bottomLeftPillReservePx = 48f,
+            visibleSlice = downBars,
+            slotW = slotW,
+            bodyW = slotW * 0.68f,
+            priceToY = { p -> 420f * (1f - ((p - 98.0) / 60.0).toFloat()) }
+        )
+        assertEquals(Phase2IndicatorRenderer.HudCorner.TOP_END, downDecision.corner)
+        assertTrue(downDecision.rectPx.right <= plotW - 120f + 1f)
     }
 }

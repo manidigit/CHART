@@ -418,13 +418,55 @@ fun CandlestickCanvas(
                 .border(1.dp, financialPalette.cardBorder, RoundedCornerShape(8.dp))
                 .testTag("candlestick_canvas_${tab.tabId.lowercase()}")
         ) {
+            val containerWidthDp = maxWidth
             val containerHeightDp = maxHeight
             val plotTopPadDp = 30.dp // Leaves dedicated top lane for floating OHLC legend
             val plotBottomPadDp = 22.dp
             val plotRightPadDp = 68.dp
             val plotLeftPadDp = 6.dp
+            val plotWidthDp = (containerWidthDp - plotLeftPadDp - plotRightPadDp).coerceAtLeast(120.dp)
             val plotHeightDp = (containerHeightDp - plotTopPadDp - plotBottomPadDp).coerceAtLeast(160.dp)
             val pricePaneHeightDp = plotHeightDp * priceRatio
+
+            val hasRightLevelBadges = (tab.showVolumeProfile && visibleVolumeProfile != null) ||
+                (tab.showPivotPoints && pivotPoints != null) ||
+                (tab.showSrZones && analysisBundle.srZones.isNotEmpty()) ||
+                (preferences.showHighLowLabels && visibleSlice.size >= 3)
+            val hasRightOverlays = hasRightLevelBadges || (tab.showMsbOb && msbObResult != null)
+            val (_, effectiveSlots) = Phase2IndicatorRenderer.computeRightWhitespaceSlots(
+                visibleCount = visibleSlice.size,
+                requestedVisibleCount = visibleCount,
+                totalCandles = candles.size,
+                scrollOffsetFromRight = effectiveScrollOffset,
+                hasRightOverlays = hasRightOverlays
+            )
+
+            val rightLabelReservePx = with(density) { if (hasRightLevelBadges) 74.dp.toPx() else 0f }
+            val hasHistoryBoundaryPill = startIndex == 0 && visibleSlice.isNotEmpty() && candles.size > visibleSlice.size
+            val msbHudDecision = if (tab.showMsbOb && tab.msbShowDashboard && msbObResult != null && pricePaneHeightDp >= 120.dp && visibleSlice.isNotEmpty()) {
+                val plotWidthPx = with(density) { plotWidthDp.toPx() }
+                val pricePaneHeightPx = with(density) { pricePaneHeightDp.toPx() }
+                val cardWpx = with(density) { 148.dp.toPx() }
+                val cardHpx = with(density) { 86.dp.toPx() }
+                val marginPx = with(density) { 6.dp.toPx() }
+                val bottomLeftReservePx = with(density) { 28.dp.toPx() }
+                val slotWPx = plotWidthPx / max(1, effectiveSlots).toFloat()
+                val bodyWPx = (slotWPx * 0.68f).coerceIn(2.5f, 18f)
+                Phase2IndicatorRenderer.selectMsbHudPlacement(
+                    plotWidthPx = plotWidthPx,
+                    pricePaneHeightPx = pricePaneHeightPx,
+                    cardWidthPx = cardWpx,
+                    cardHeightPx = cardHpx,
+                    marginPx = marginPx,
+                    rightLabelReservePx = rightLabelReservePx,
+                    hasBottomLeftPill = hasHistoryBoundaryPill,
+                    bottomLeftPillReservePx = bottomLeftReservePx,
+                    visibleSlice = visibleSlice,
+                    slotW = slotWPx,
+                    bodyW = bodyWPx,
+                    priceToY = { p -> (mapPriceToNormRatio(p) * pricePaneHeightPx).coerceIn(0f, pricePaneHeightPx) }
+                )
+            } else null
 
             if (visibleSlice.isEmpty()) {
                 Column(
@@ -477,6 +519,7 @@ fun CandlestickCanvas(
                 val currentPreferences by rememberUpdatedState(preferences)
                 val currentVisibleSlice by rememberUpdatedState(visibleSlice)
                 val currentVisibleTimestamps by rememberUpdatedState(visibleTimestamps)
+                val currentEffectiveSlots by rememberUpdatedState(effectiveSlots)
                 val currentStartIndex by rememberUpdatedState(startIndex)
                 val currentPaddedMin by rememberUpdatedState(paddedMin)
                 val currentPaddedMax by rememberUpdatedState(paddedMax)
@@ -536,12 +579,15 @@ fun CandlestickCanvas(
                                     return CandleValidatorAlgorithm.normalizeDecimal(BigDecimal.valueOf(raw))
                                 }
 
+                                val effSlots = max(slice.size, currentEffectiveSlots).coerceAtLeast(1)
+                                val candlesPlotWTap = w * (slice.size.toFloat() / effSlots.toFloat())
+
                                 fun timeToXTap(timeMs: Long): Float {
                                     return DrawingGeometryAlgorithm.timeUtcToCanvasX(
                                         timeUtcMillis = timeMs,
                                         visibleTimestamps = timestamps,
                                         timeframeStepMillis = currentStepMillis,
-                                        canvasWidth = w
+                                        canvasWidth = candlesPlotWTap
                                     )
                                 }
 
@@ -549,11 +595,11 @@ fun CandlestickCanvas(
                                     x = tapOffset.x,
                                     visibleTimestamps = timestamps,
                                     timeframeStepMillis = currentStepMillis,
-                                    canvasWidth = w
+                                    canvasWidth = candlesPlotWTap
                                 )
                                 val rawTappedPrice = yToPriceTap(tapOffset.y.coerceAtMost(pricePaneH))
 
-                                val slotW = (w / slice.size.toFloat()).coerceAtLeast(0.5f)
+                                val slotW = (w / effSlots.toFloat()).coerceAtLeast(0.5f)
                                 val localCandleIdx = (tapOffset.x / slotW).toInt().coerceIn(0, slice.lastIndex)
                                 val nearestCandle = slice.getOrNull(localCandleIdx)
 
@@ -611,7 +657,8 @@ fun CandlestickCanvas(
                                     currentOnPinchZoom(zoom)
                                 }
 
-                                val slotW = (w / slice.size.toFloat()).coerceAtLeast(0.5f)
+                                val effSlots = max(slice.size, currentEffectiveSlots).coerceAtLeast(1)
+                                val slotW = (w / effSlots.toFloat()).coerceAtLeast(0.5f)
 
                                 val selectedDrawing = curTab.drawings.firstOrNull { it.id == curTab.selectedDrawingId }
                                 val canTranslateSelected = selectedDrawing != null && selectedDrawing.visible && !selectedDrawing.locked
@@ -665,11 +712,9 @@ fun CandlestickCanvas(
                     }
 
                     // 2. Vertical time grid lines across both panes aligned with smart time ticks
-                    val effectiveSlots = max(
-                        visibleSlice.size,
-                        min(visibleCount, max(visibleSlice.size, (candles.size * 1.4f).roundToInt()))
-                    )
-                    val slotW = canvasW / max(1, effectiveSlots).toFloat()
+                    val safeEffSlots = max(visibleSlice.size, effectiveSlots).coerceAtLeast(1)
+                    val slotW = canvasW / safeEffSlots.toFloat()
+                    val candlesPlotW = canvasW * (visibleSlice.size.toFloat() / safeEffSlots.toFloat())
                     for (tick in smartTimeTicks) {
                         val x = (tick.index + 0.5f) * slotW
                         drawLine(
@@ -701,7 +746,7 @@ fun CandlestickCanvas(
                             timeUtcMillis = timeMs,
                             visibleTimestamps = visibleTimestamps,
                             timeframeStepMillis = stepMillis,
-                            canvasWidth = canvasW
+                            canvasWidth = candlesPlotW
                         )
                     }
 
@@ -1138,7 +1183,10 @@ fun CandlestickCanvas(
                                 priceToY = ::priceToY,
                                 showSessions = tab.msbShowSessions,
                                 isDarkTheme = isDarkTheme,
-                                preferences = preferences
+                                preferences = preferences,
+                                candlesPlotW = candlesPlotW,
+                                rightLabelReservePx = rightLabelReservePx,
+                                hudAvoidRect = msbHudDecision?.rectPx
                             )
                         }
 
@@ -2294,8 +2342,8 @@ fun CandlestickCanvas(
                     )
                 }
 
-                // MSB & OB Probability Toolkit Mini-Dashboard HUD (Top-Right inside Price Pane)
-                if (tab.showMsbOb && tab.msbShowDashboard && msbObResult != null && pricePaneHeightDp >= 120.dp) {
+                // MSB & OB Probability Toolkit Mini-Dashboard HUD (Smart non-overlapping corner inside Price Pane)
+                if (msbHudDecision != null && msbObResult != null) {
                     val dash = msbObResult.dashboard
                     val relColor = when {
                         dash.reliabilityPct >= 70 -> preferences.msbObBullColor
@@ -2307,127 +2355,151 @@ fun CandlestickCanvas(
                         dash.lastZScore <= -dash.zScoreThreshold -> preferences.msbObBearColor
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                    Column(
+                    val hudAlignment = when (msbHudDecision.corner) {
+                        Phase2IndicatorRenderer.HudCorner.TOP_END -> Alignment.TopEnd
+                        Phase2IndicatorRenderer.HudCorner.BOTTOM_END -> Alignment.BottomEnd
+                        Phase2IndicatorRenderer.HudCorner.TOP_START -> Alignment.TopStart
+                        Phase2IndicatorRenderer.HudCorner.BOTTOM_START -> Alignment.BottomStart
+                    }
+                    val endPadDp = with(density) { msbHudDecision.endPaddingPx.toDp() }
+                    val bottomPadDp = if (msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.BOTTOM_START && hasHistoryBoundaryPill) {
+                        28.dp
+                    } else {
+                        6.dp
+                    }
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = plotTopPadDp + 6.dp, end = plotRightPadDp + 8.dp)
-                            .width(152.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
-                            .border(1.dp, financialPalette.cardBorder, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .testTag("msb_ob_mini_dashboard"),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                            .fillMaxWidth()
+                            .padding(start = plotLeftPadDp, end = plotRightPadDp, top = plotTopPadDp)
+                            .height(pricePaneHeightDp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "MSB & OB",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 9.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = String.format(java.util.Locale.US, "Z≥%.1f", dash.zScoreThreshold),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = preferences.msbHpObColor
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Reliability",
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${dash.reliabilityPct}%",
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = relColor
-                            )
-                        }
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                                .align(hudAlignment)
+                                .padding(
+                                    start = if (msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.TOP_START || msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.BOTTOM_START) 6.dp else 0.dp,
+                                    top = if (msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.TOP_END || msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.TOP_START) 6.dp else 0.dp,
+                                    end = if (msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.TOP_END || msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.BOTTOM_END) endPadDp else 0.dp,
+                                    bottom = if (msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.BOTTOM_END || msbHudDecision.corner == Phase2IndicatorRenderer.HudCorner.BOTTOM_START) bottomPadDp else 0.dp
+                                )
+                                .width(148.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                                .border(1.dp, financialPalette.cardBorder, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                                .testTag("msb_ob_mini_dashboard"),
+                            verticalArrangement = Arrangement.spacedBy(2.5.dp)
                         ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "MSB & OB",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 9.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = String.format(java.util.Locale.US, "Z≥%.1f", dash.zScoreThreshold),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = preferences.msbHpObColor
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Reliability",
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${dash.reliabilityPct}%",
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = relColor
+                                )
+                            }
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(fraction = (dash.reliabilityPct.coerceIn(0, 100) / 100f))
+                                    .fillMaxWidth()
                                     .height(3.dp)
                                     .clip(RoundedCornerShape(2.dp))
-                                    .background(relColor)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Active HP-OB",
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${dash.activeHpObs} (↑${dash.activeBullHpObs}/↓${dash.activeBearHpObs})",
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = preferences.msbHpObColor
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "OB / MSB",
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${dash.activeObs} / ${dash.msbCount}",
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Mom Z",
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            val zSign = if (dash.lastZScore >= 0.0) "+" else ""
-                            Text(
-                                text = String.format(java.util.Locale.US, "%s%.2fσ", zSign, dash.lastZScore),
-                                fontSize = 8.5.sp,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = zColor
-                            )
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(fraction = (dash.reliabilityPct.coerceIn(0, 100) / 100f))
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(relColor)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Active HP-OB",
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${dash.activeHpObs} (↑${dash.activeBullHpObs}/↓${dash.activeBearHpObs})",
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = preferences.msbHpObColor
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "OB / MSB",
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${dash.activeObs} / ${dash.msbCount}",
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Mom Z",
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                val zSign = if (dash.lastZScore >= 0.0) "+" else ""
+                                Text(
+                                    text = String.format(java.util.Locale.US, "%s%.2fσ", zSign, dash.lastZScore),
+                                    fontSize = 8.5.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = zColor
+                                )
+                            }
                         }
                     }
                 }
@@ -2780,8 +2852,8 @@ fun CandlestickCanvas(
 
                     if (rawBadges.isNotEmpty()) {
                         val sorted = rawBadges.sortedBy { it.rawRatio }
-                        val minGapDp = 15.dp
-                        val minTopDp = 4.dp
+                        val minGapDp = 15.5.dp
+                        val minTopDp = 6.dp
                         val maxTopDp = (pricePaneHeightDp - 16.dp).coerceAtLeast(minTopDp)
                         val placedOffsets = ArrayList<androidx.compose.ui.unit.Dp>(sorted.size)
                         for (b in sorted) {
@@ -2813,7 +2885,7 @@ fun CandlestickCanvas(
                                 color = b.color,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(end = plotRightPadDp + 4.dp)
+                                    .padding(end = plotRightPadDp + 6.dp)
                                     .offset(y = yDp)
                                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), RoundedCornerShape(3.dp))
                                     .border(0.8.dp, b.color.copy(alpha = 0.45f), RoundedCornerShape(3.dp))

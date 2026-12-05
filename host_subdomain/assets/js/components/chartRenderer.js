@@ -14,6 +14,142 @@ import {
   resolveForecastOriginCandleIndex,
 } from '../core/store.js?v=1.47.41';
 
+export function computeRightWhitespaceSlots({
+  visibleLength = 0,
+  visibleCount = 48,
+  totalCandles = 0,
+  offset = 0,
+  forecastHorizonSlots = 0,
+  hasRightOverlays = false,
+} = {}) {
+  const safeVisLen = Math.max(1, Number(visibleLength || 0));
+  const safeVisCount = Math.max(12, Number(visibleCount || 48));
+  const safeTotal = Math.max(0, Number(totalCandles || 0));
+  const safeOffset = Math.max(0, Number(offset || 0));
+  const safeForecast = Math.max(0, Number(forecastHorizonSlots || 0));
+
+  let rightMarginSlots = 0;
+  if (safeOffset === 0) {
+    if (safeForecast > 0) {
+      rightMarginSlots = 2;
+    } else {
+      const ratio = hasRightOverlays ? 0.19 : 0.14;
+      const minSlots = hasRightOverlays ? 7 : 5;
+      rightMarginSlots = Math.max(minSlots, Math.min(48, Math.round(Math.max(12, safeVisLen) * ratio)));
+    }
+  }
+
+  const baseSlots = safeVisLen + safeForecast + rightMarginSlots;
+  const underfilledSlots =
+    safeTotal > 0 && safeTotal < safeVisCount && safeOffset === 0
+      ? safeTotal + safeForecast + Math.max(rightMarginSlots, Math.min(12, Math.round(safeVisLen * 0.12)))
+      : baseSlots;
+
+  const effectiveSlots = Math.max(baseSlots, Math.min(safeVisCount + safeForecast + rightMarginSlots, underfilledSlots));
+  return { rightMarginSlots, effectiveSlots };
+}
+
+function rectsOverlap(a, b, pad = 2) {
+  if (!a || !b) return false;
+  return !(
+    a.x + a.w + pad <= b.x ||
+    b.x + b.w + pad <= a.x ||
+    a.y + a.h + pad <= b.y ||
+    b.y + b.h + pad <= a.y
+  );
+}
+
+export function selectMsbHudPlacement({
+  chartW,
+  chartH,
+  topPad = 16,
+  cardW = 164,
+  cardH = 88,
+  visible = [],
+  idxToX = (i) => i,
+  priceToY = () => topPad,
+  bodyW = 6,
+  rightLabelLaneW = 10,
+  estVolBadgeRect = null,
+  hasBottomLeftPill = false,
+  hasVolumeProfile = false,
+  vrvpMaxW = 0,
+} = {}) {
+  const safeW = Math.min(cardW, Math.max(120, chartW - 16));
+  const safeH = Math.min(cardH, Math.max(64, chartH - 16));
+  const rightInset = Math.max(10, rightLabelLaneW + 6);
+  const maxRightX = Math.max(8, chartW - safeW - rightInset);
+  const fallbackRightX = Math.max(8, chartW - safeW - 10);
+  const rightX = maxRightX >= 10 ? maxRightX : fallbackRightX;
+  const estTopShift =
+    estVolBadgeRect && rightX + safeW + 6 > estVolBadgeRect.x
+      ? estVolBadgeRect.y + estVolBadgeRect.h + 6
+      : topPad + 8;
+
+  const candidates = [
+    { corner: 'top-right', x: rightX, y: Math.min(topPad + chartH - safeH - 8, estTopShift), w: safeW, h: safeH },
+    { corner: 'bottom-right', x: rightX, y: Math.max(topPad + 8, topPad + chartH - safeH - 8), w: safeW, h: safeH },
+    { corner: 'top-left', x: 10, y: topPad + 8, w: safeW, h: safeH },
+    {
+      corner: 'bottom-left',
+      x: 10,
+      y: Math.max(topPad + 8, topPad + chartH - safeH - (hasBottomLeftPill ? 32 : 8)),
+      w: safeW,
+      h: safeH,
+    },
+  ];
+
+  const halfBody = Math.max(2, bodyW * 0.65);
+  const latestStartIdx = Math.max(0, visible.length - 10);
+  const rightLaneRect =
+    rightLabelLaneW > 10 ? { x: chartW - rightLabelLaneW, y: topPad, w: rightLabelLaneW, h: chartH } : null;
+  const vrvpRect =
+    hasVolumeProfile && vrvpMaxW > 0
+      ? { x: chartW - vrvpMaxW - 2, y: topPad + chartH * 0.12, w: vrvpMaxW + 2, h: chartH * 0.76 }
+      : null;
+
+  let best = candidates[0];
+  let bestScore = Infinity;
+
+  for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
+    const rect = candidates[cIdx];
+    let score = cIdx * 0.1; // Slight deterministic preference for Top-Right -> Bottom-Right -> Top-Left -> Bottom-Left
+
+    for (let i = 0; i < visible.length; i++) {
+      const c = visible[i];
+      const cx = idxToX(i);
+      const yHi = priceToY(Number(c.high));
+      const yLo = priceToY(Number(c.low));
+      const cRect = {
+        x: cx - halfBody,
+        y: Math.min(yHi, yLo) - 4,
+        w: halfBody * 2,
+        h: Math.max(6, Math.abs(yLo - yHi) + 8),
+      };
+      if (rectsOverlap(rect, cRect, 3)) {
+        score += i >= latestStartIdx ? 180 : 100;
+      }
+    }
+
+    if (estVolBadgeRect && rectsOverlap(rect, estVolBadgeRect, 4)) {
+      score += 240;
+    }
+    if (rightLaneRect && rectsOverlap(rect, rightLaneRect, 2)) {
+      score += 220;
+    }
+    if (vrvpRect && rectsOverlap(rect, vrvpRect, 2)) {
+      score += 35;
+    }
+
+    if (score < bestScore) {
+      bestScore = score;
+      best = rect;
+    }
+  }
+
+  return best;
+}
+
 function computeCandleCountdownLabel(lastOpenEpochSec, tf, symbolCode = 'XAUUSD') {
   if (!lastOpenEpochSec) return '';
   const nowMs = Date.now();
@@ -559,16 +695,31 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     );
   }
 
-  const effectiveSlots = Math.max(
-    visible.length + forecastHorizonSlots,
-    Math.min(
-      visibleCount + forecastHorizonSlots,
-      candles.length + forecastHorizonSlots + Math.min(12, Math.round(visible.length * 0.08))
-    )
+  const hasRightLevelQueue = Boolean(
+    (tab.showVolumeProfile && visible.length >= 5) ||
+    (tab.showPivotPoints && candles.length >= 2) ||
+    (tab.showSrZones && candles.length >= 10) ||
+    (tab.showStrategySignal &&
+      tab.activeStrategySignal &&
+      tab.activeStrategySignal.status === 'valid' &&
+      Number(tab.activeStrategySignal.risk_reward?.net_rr || 0) >= 2.0)
   );
+  const hasRightOverlays = hasRightLevelQueue || Boolean(tab.showMsbOb && candles.length >= 15);
+  const rightEdgeLaneW = hasRightLevelQueue ? Math.min(94, Math.round(chartW * 0.24)) : 10;
+
+  const { rightMarginSlots, effectiveSlots } = computeRightWhitespaceSlots({
+    visibleLength: visible.length,
+    visibleCount,
+    totalCandles: candles.length,
+    offset,
+    forecastHorizonSlots,
+    hasRightOverlays,
+  });
   const slotW = chartW / Math.max(1, effectiveSlots);
   const bodyW = Math.max(1.0, Math.min(20, slotW * 0.68));
   const idxToX = (idx) => (idx + 0.5) * slotW;
+  const candlesPlotW = Math.min(chartW, visible.length * slotW);
+  const axisPlotW = Math.min(chartW, (visible.length + forecastHorizonSlots) * slotW);
   const pastRightLimitX = chartW;
 
   // Build X-axis time items including future Chronos-2 forecast slots when active at right edge
@@ -600,7 +751,7 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
       : visible;
 
   // Vertical Time Grid + Smart Calendar-Aligned X-Axis Labels
-  const smartTicks = PriceFormatter.computeSmartTimeAxisTicks(timeAxisItems, pastRightLimitX, tab.timeframe, tzMode);
+  const smartTicks = PriceFormatter.computeSmartTimeAxisTicks(timeAxisItems, axisPlotW, tab.timeframe, tzMode);
   for (const tick of smartTicks) {
     const x = idxToX(tick.index);
     ctx.strokeStyle = gridColor;
@@ -687,10 +838,14 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
 
   // 1. Session / Visible Range Volume Profile (VRVP — POC / VAH / VAL)
   let estVolBadgeReservedBottom = 0;
+  let estVolBadgeReservedTop = 0;
+  let estVolBadgeRect = null;
+  let vrvpMaxProfileW = 0;
   if (tab.showVolumeProfile && visible.length >= 5) {
     const vp = indCache.getVolumeProfile(visible, startIdx, endIdx);
     if (vp && Array.isArray(vp.bins)) {
       const maxProfileW = Math.min(130, chartW * 0.22);
+      vrvpMaxProfileW = maxProfileW;
       const barAlphaScale = 1.0;
       for (const bin of vp.bins) {
         const yTop = priceToY(bin.high);
@@ -754,6 +909,8 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
         const estW = ctx.measureText(estLabel).width + 12;
         const estX = Math.max(8, chartW - estW - 6);
         const estY = topPad + 6;
+        estVolBadgeRect = { x: estX, y: estY, w: estW, h: 17 };
+        estVolBadgeReservedTop = 24;
         ctx.fillStyle = isDark ? hexToRgba(indPal.vrvpPoc, 0.16) : hexToRgba(indPal.vrvpPoc, 0.2);
         ctx.strokeStyle = hexToRgba(indPal.vrvpPoc, 0.55);
         ctx.lineWidth = 1;
@@ -767,6 +924,30 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
       }
     }
   }
+
+  const hasBottomLeftPill = Boolean(
+    (startIdx === 0 && visible.length > 0 && candles.length > 0) ||
+    (tab.showSma200 && candles.length < 200)
+  );
+  const preselectedMsbHudRect =
+    tab.showMsbOb && tab.msbShowDashboard !== false && candles.length >= 15 && chartW >= 220 && chartH >= 130
+      ? selectMsbHudPlacement({
+          chartW,
+          chartH,
+          topPad,
+          cardW: Math.min(172, Math.max(146, chartW * 0.22)),
+          cardH: 88,
+          visible,
+          idxToX,
+          priceToY,
+          bodyW,
+          rightLabelLaneW: rightEdgeLaneW,
+          estVolBadgeRect,
+          hasBottomLeftPill,
+          hasVolumeProfile: Boolean(tab.showVolumeProfile && visible.length >= 5),
+          vrvpMaxW: vrvpMaxProfileW,
+        })
+      : null;
 
   // 2. Smart Money Concepts (SMC): Fair Value Gaps (FVG) & Market Structure (BOS / CHoCH / EQH / EQL)
   if ((tab.showFvg || tab.showSmcStructure) && candles.length >= 10) {
@@ -898,13 +1079,24 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     const msbBearCol = indPal.msbObBear || '#F43F5E';
     const msbHpCol = indPal.msbHpOb || '#F59E0B';
     const placedMsbLabels = [];
+    const msbRightBadgeLimitX = chartW - (hasRightLevelQueue ? rightEdgeLaneW + 6 : 8);
     const reserveMsbBadge = (bx, by, bw, bh) => {
+      if (bx < 2 || bx + bw > msbRightBadgeLimitX || by < topPad + 2 || by + bh > topPad + chartH - 2) {
+        return false;
+      }
+      const candRect = { x: bx, y: by, w: bw, h: bh };
+      if (preselectedMsbHudRect && rectsOverlap(candRect, preselectedMsbHudRect, 4)) {
+        return false;
+      }
+      if (estVolBadgeRect && rectsOverlap(candRect, estVolBadgeRect, 4)) {
+        return false;
+      }
       for (const prev of placedMsbLabels) {
         const ox = !(bx + bw + 3 < prev.x || prev.x + prev.w + 3 < bx);
         const oy = !(by + bh + 2 < prev.y || prev.y + prev.h + 2 < by);
         if (ox && oy) return false;
       }
-      placedMsbLabels.push({ x: bx, y: by, w: bw, h: bh });
+      placedMsbLabels.push(candRect);
       return true;
     };
 
@@ -961,7 +1153,7 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
         const x1 = idxToX(visStart) - slotW * 0.4;
         const x2 = ob.isMitigated
           ? Math.max(x1 + slotW, idxToX(visEnd) + slotW * 0.4)
-          : Math.max(x1 + slotW * 2, chartW - 2);
+          : Math.max(x1 + slotW * 2, chartW - 4);
         const yTop = priceToY(ob.top);
         const yBot = priceToY(ob.bottom);
         const yMid = priceToY(ob.mid);
@@ -975,13 +1167,13 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
         if (isHp) {
           // High-Probability OB (>=80%): rich gradient fill, gold highlight border & directional accent bar
           const grad = ctx.createLinearGradient(x1, topY, x2, topY);
-          grad.addColorStop(0, hexToRgba(baseCol, isMit ? 0.11 : 0.28));
-          grad.addColorStop(1, hexToRgba(msbHpCol, isMit ? 0.05 : 0.14));
+          grad.addColorStop(0, hexToRgba(baseCol, isMit ? 0.11 : 0.25));
+          grad.addColorStop(1, hexToRgba(msbHpCol, isMit ? 0.05 : 0.12));
           ctx.fillStyle = grad;
           ctx.fillRect(x1, topY, x2 - x1, boxH);
 
-          ctx.strokeStyle = hexToRgba(msbHpCol, isMit ? 0.35 : 0.92);
-          ctx.lineWidth = isMit ? 1 : 1.75;
+          ctx.strokeStyle = hexToRgba(msbHpCol, isMit ? 0.35 : 0.90);
+          ctx.lineWidth = isMit ? 1 : 1.7;
           if (isMit) ctx.setLineDash([4, 3]);
           ctx.strokeRect(x1, topY, x2 - x1, boxH);
 
@@ -991,10 +1183,10 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
           ctx.fillRect(x1, topY, Math.min(4, Math.max(2.5, x2 - x1)), boxH);
         } else {
           // Regular OB (<80%)
-          ctx.fillStyle = hexToRgba(baseCol, isMit ? 0.055 : 0.13);
+          ctx.fillStyle = hexToRgba(baseCol, isMit ? 0.05 : 0.12);
           ctx.fillRect(x1, topY, x2 - x1, boxH);
 
-          ctx.strokeStyle = hexToRgba(baseCol, isMit ? 0.24 : 0.56);
+          ctx.strokeStyle = hexToRgba(baseCol, isMit ? 0.24 : 0.54);
           ctx.lineWidth = 1;
           if (isMit) ctx.setLineDash([3, 3]);
           ctx.strokeRect(x1, topY, x2 - x1, boxH);
@@ -1012,7 +1204,7 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
         }
         ctx.restore();
 
-        // Probability Score Badge
+        // Probability Score Badge kept clear of right-docked pills, latest candles, and HUD
         const labelText = isHp
           ? `★ HP-OB ${ob.score}%${isMit ? ' ·M' : ''}`
           : `OB ${ob.score}%${isMit ? ' ·M' : ''}`;
@@ -1022,16 +1214,32 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
         const tw = ctx.measureText(labelText).width;
         const bw = tw + 8;
         const bh = 13;
-        const bx = Math.min(chartW - bw - 4, Math.max(x1 + 5, x2 - bw - 4));
         const by = boxH >= bh + 2 ? topY + (boxH - bh) / 2 : topY - bh - 1;
-        if (x2 - x1 >= 34 && reserveMsbBadge(bx, by, bw, bh)) {
+        const maxAllowedBx = Math.max(6, msbRightBadgeLimitX - bw);
+        const candidateBxList = isMit
+          ? [Math.min(maxAllowedBx, Math.max(x1 + 5, x2 - bw - 4)), Math.max(6, x1 + 5)]
+          : [
+              Math.min(maxAllowedBx, Math.max(x1 + 5, candlesPlotW + 6)),
+              Math.min(maxAllowedBx, Math.max(x1 + 5, candlesPlotW - bw - 6)),
+              Math.max(6, x1 + 6),
+            ];
+        let placedBx = null;
+        if (x2 - x1 >= 34) {
+          for (const candBx of candidateBxList) {
+            if (reserveMsbBadge(candBx, by, bw, bh)) {
+              placedBx = candBx;
+              break;
+            }
+          }
+        }
+        if (placedBx !== null) {
           ctx.fillStyle = isDark ? 'rgba(15, 20, 32, 0.88)' : 'rgba(255, 255, 255, 0.92)';
-          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillRect(placedBx, by, bw, bh);
           ctx.strokeStyle = hexToRgba(isHp ? msbHpCol : baseCol, isMit ? 0.35 : 0.85);
           ctx.lineWidth = 1;
-          ctx.strokeRect(bx, by, bw, bh);
+          ctx.strokeRect(placedBx, by, bw, bh);
           ctx.fillStyle = isHp ? msbHpCol : baseCol;
-          ctx.fillText(labelText, bx + 4, by + 9.5);
+          ctx.fillText(labelText, placedBx + 4, by + 9.5);
         }
       }
     }
@@ -1070,7 +1278,7 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
         const tw = ctx.measureText(tag).width;
         const bw = tw + 8;
         const bh = 12;
-        const bx = Math.max(4, Math.min(chartW - bw - 4, (x1 + x2) / 2 - bw / 2));
+        const bx = Math.max(4, Math.min(msbRightBadgeLimitX - bw, (x1 + x2) / 2 - bw / 2));
         let by = msb.direction === 1 ? y - bh - 3 : y + 3;
         if (!reserveMsbBadge(bx, by, bw, bh)) {
           by = msb.direction === 1 ? y + 3 : y - bh - 3;
@@ -1210,35 +1418,46 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     });
   }
 
-  // Visible High / Low Callout Labels on Highest & Lowest Visible Wicks (placed above/below wicks with pill background so they never collide with candle bodies)
+  // Visible High / Low Callout Labels on Highest & Lowest Visible Wicks (placed clear of candles, right-docked labels & HUD)
   if (prefs.showHighLowLabels !== false && visible.length >= 4) {
     ctx.save();
     ctx.font = '600 10px "JetBrains Mono", monospace';
+    const maxCalloutRight = chartW - (hasRightLevelQueue ? rightEdgeLaneW + 6 : 8);
+    const placeCallout = (anchorX, baseY, labelStr, preferLeftWhenRight = true) => {
+      const tw = ctx.measureText(labelStr).width;
+      const boxW = tw + 6;
+      const boxH = 12;
+      const candidates =
+        preferLeftWhenRight && anchorX > candlesPlotW * 0.55
+          ? [Math.max(6, anchorX - 10 - tw), Math.min(maxCalloutRight - tw - 4, anchorX + 10)]
+          : [Math.min(maxCalloutRight - tw - 4, anchorX + 10), Math.max(6, anchorX - 10 - tw)];
+      let chosenX = candidates[0];
+      for (const cx of candidates) {
+        const clampedX = Math.max(6, Math.min(maxCalloutRight - tw - 4, cx));
+        const r = { x: clampedX - 3, y: baseY - 9, w: boxW, h: boxH };
+        if (
+          (!preselectedMsbHudRect || !rectsOverlap(r, preselectedMsbHudRect, 3)) &&
+          (!estVolBadgeRect || !rectsOverlap(r, estVolBadgeRect, 3))
+        ) {
+          chosenX = clampedX;
+          break;
+        }
+      }
+      ctx.fillStyle = isDark ? 'rgba(19, 23, 34, 0.85)' : 'rgba(255, 255, 255, 0.88)';
+      ctx.fillRect(chosenX - 3, baseY - 9, boxW, boxH);
+      ctx.fillStyle = isDark ? '#D1D4DC' : '#131722';
+      ctx.fillText(labelStr, chosenX, baseY);
+    };
+
     const hiX = idxToX(highCandleIdx);
     const hiY = Math.max(topPad + 12, priceToY(rawMax) - 4);
     const hiText = `H ${PriceFormatter.formatPrice(rawMax, tab.decimals)}`;
-    const hiTw = ctx.measureText(hiText).width;
-    const hiBoxX =
-      hiX > chartW * 0.65
-        ? Math.max(6, hiX - 12 - hiTw)
-        : Math.min(chartW - hiTw - 12, hiX + 10);
-    ctx.fillStyle = isDark ? 'rgba(19, 23, 34, 0.85)' : 'rgba(255, 255, 255, 0.88)';
-    ctx.fillRect(hiBoxX - 3, hiY - 9, hiTw + 6, 12);
-    ctx.fillStyle = isDark ? '#D1D4DC' : '#131722';
-    ctx.fillText(hiText, hiBoxX, hiY);
+    placeCallout(hiX, hiY, hiText, true);
 
     const loX = idxToX(lowCandleIdx);
     const loY = Math.min(topPad + chartH - 6, priceToY(rawMin) + 11);
     const loText = `L ${PriceFormatter.formatPrice(rawMin, tab.decimals)}`;
-    const loTw = ctx.measureText(loText).width;
-    const loBoxX =
-      loX > chartW * 0.65
-        ? Math.max(6, loX - 12 - loTw)
-        : Math.min(chartW - loTw - 12, loX + 10);
-    ctx.fillStyle = isDark ? 'rgba(19, 23, 34, 0.85)' : 'rgba(255, 255, 255, 0.88)';
-    ctx.fillRect(loBoxX - 3, loY - 9, loTw + 6, 12);
-    ctx.fillStyle = isDark ? '#D1D4DC' : '#131722';
-    ctx.fillText(loText, loBoxX, loY);
+    placeCallout(loX, loY, loText, true);
     ctx.restore();
   }
 
@@ -2617,8 +2836,8 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
   // Render Unified Right-Docked Horizontal Labels (VAH, POC, VAL, Pivots) with collision-avoidance
   if (rightLevelLabels.length > 0) {
     rightLevelLabels.sort((a, b) => a.y - b.y);
-    const minGap = 14;
-    const minTopY = topPad + 12;
+    const minGap = 15;
+    const minTopY = topPad + 12 + estVolBadgeReservedTop;
     for (let i = 0; i < rightLevelLabels.length; i++) {
       if (rightLevelLabels[i].y < minTopY) {
         rightLevelLabels[i].y = minTopY;
@@ -2643,7 +2862,7 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
       const tw = ctx.measureText(item.text).width;
       const boxW = tw + 8;
       const boxH = 12;
-      const boxX = chartW - boxW - 4;
+      const boxX = chartW - boxW - 6;
       const boxY = item.y - boxH + 2;
       ctx.fillStyle = isDark ? 'rgba(19, 23, 34, 0.92)' : 'rgba(255, 255, 255, 0.94)';
       ctx.strokeStyle = hexToRgba(item.color, 0.65);
@@ -2659,16 +2878,36 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     ctx.restore();
   }
 
-  // MSB & OB Probability Toolkit Mini-Dashboard HUD (Top-Right inside Price Pane)
+  // MSB & OB Probability Toolkit Mini-Dashboard HUD (Smart non-overlapping quadrant inside Price Pane)
+  let renderedMsbHudRect = null;
   if (tab.showMsbOb && tab.msbShowDashboard !== false && candles.length >= 15 && chartW >= 220 && chartH >= 130) {
     const msbDash = indCache.getMsbOb().dashboard;
     const msbBullCol = indPal.msbObBull || '#10B981';
     const msbBearCol = indPal.msbObBear || '#F43F5E';
     const msbHpCol = indPal.msbHpOb || '#F59E0B';
-    const cardW = Math.min(182, Math.max(152, chartW * 0.24));
-    const cardH = 92;
-    const cardX = chartW - cardW - 10;
-    const cardY = topPad + 8;
+    const hudRect =
+      preselectedMsbHudRect ||
+      selectMsbHudPlacement({
+        chartW,
+        chartH,
+        topPad,
+        cardW: Math.min(172, Math.max(146, chartW * 0.22)),
+        cardH: 88,
+        visible,
+        idxToX,
+        priceToY,
+        bodyW,
+        rightLabelLaneW: rightEdgeLaneW,
+        estVolBadgeRect,
+        hasBottomLeftPill,
+        hasVolumeProfile: Boolean(tab.showVolumeProfile && visible.length >= 5),
+        vrvpMaxW: vrvpMaxProfileW,
+      });
+    renderedMsbHudRect = hudRect;
+    const cardW = hudRect.w;
+    const cardH = hudRect.h;
+    const cardX = hudRect.x;
+    const cardY = hudRect.y;
 
     ctx.save();
     // Rounded card background
@@ -2685,7 +2924,7 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     ctx.quadraticCurveTo(cardX, cardY, cardX + r, cardY);
     ctx.closePath();
 
-    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.93)';
+    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.94)';
     ctx.fill();
     ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.14)';
     ctx.lineWidth = 1;
@@ -2695,17 +2934,17 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
     ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
     ctx.textAlign = 'left';
-    ctx.fillText('MSB & OB Toolkit', cardX + 9, cardY + 15);
+    ctx.fillText('MSB & OB Toolkit', cardX + 9, cardY + 14);
     ctx.font = 'bold 8.5px "JetBrains Mono", monospace';
     ctx.fillStyle = msbHpCol;
     ctx.textAlign = 'right';
-    ctx.fillText(`Z≥${Number(msbDash.zScoreThreshold).toFixed(1)}`, cardX + cardW - 9, cardY + 15);
+    ctx.fillText(`Z≥${Number(msbDash.zScoreThreshold).toFixed(1)}`, cardX + cardW - 9, cardY + 14);
 
     // Subtle divider
     ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.09)';
     ctx.beginPath();
-    ctx.moveTo(cardX + 8, cardY + 21);
-    ctx.lineTo(cardX + cardW - 8, cardY + 21);
+    ctx.moveTo(cardX + 8, cardY + 19);
+    ctx.lineTo(cardX + cardW - 8, cardY + 19);
     ctx.stroke();
 
     const relCol =
@@ -2717,14 +2956,14 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     ctx.font = '600 9px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.fillStyle = mutedCol;
-    ctx.fillText('OB Reliability', cardX + 9, cardY + 35);
+    ctx.fillText('OB Reliability', cardX + 9, cardY + 32);
     ctx.textAlign = 'right';
     ctx.fillStyle = relCol;
-    ctx.fillText(`${msbDash.reliabilityPct}%`, cardX + cardW - 9, cardY + 35);
+    ctx.fillText(`${msbDash.reliabilityPct}%`, cardX + cardW - 9, cardY + 32);
 
     // Mini reliability progress bar
     const barX = cardX + 9;
-    const barY = cardY + 39;
+    const barY = cardY + 36;
     const barW = cardW - 18;
     ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.10)';
     ctx.fillRect(barX, barY, barW, 3.5);
@@ -2734,22 +2973,22 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     // Row 2: Active HP-OBs
     ctx.textAlign = 'left';
     ctx.fillStyle = mutedCol;
-    ctx.fillText('Active HP-OB', cardX + 9, cardY + 56);
+    ctx.fillText('Active HP-OB', cardX + 9, cardY + 53);
     ctx.textAlign = 'right';
     ctx.fillStyle = msbHpCol;
     ctx.fillText(
       `${msbDash.activeHpObs} (↑${msbDash.activeBullHpObs}/↓${msbDash.activeBearHpObs})`,
       cardX + cardW - 9,
-      cardY + 56
+      cardY + 53
     );
 
     // Row 3: Active OBs / MSBs
     ctx.textAlign = 'left';
     ctx.fillStyle = mutedCol;
-    ctx.fillText('Active OB / MSB', cardX + 9, cardY + 71);
+    ctx.fillText('Active OB / MSB', cardX + 9, cardY + 67);
     ctx.textAlign = 'right';
     ctx.fillStyle = valCol;
-    ctx.fillText(`${msbDash.activeObs} / ${msbDash.msbCount}`, cardX + cardW - 9, cardY + 71);
+    ctx.fillText(`${msbDash.activeObs} / ${msbDash.msbCount}`, cardX + cardW - 9, cardY + 67);
 
     // Row 4: Live Momentum Z-Score
     const zVal = Number(msbDash.lastZScore || 0);
@@ -2761,10 +3000,10 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
           : mutedCol;
     ctx.textAlign = 'left';
     ctx.fillStyle = mutedCol;
-    ctx.fillText('Mom Z-Score', cardX + 9, cardY + 85);
+    ctx.fillText('Mom Z-Score', cardX + 9, cardY + 81);
     ctx.textAlign = 'right';
     ctx.fillStyle = zCol;
-    ctx.fillText(`${zVal >= 0 ? '+' : ''}${zVal.toFixed(2)}σ`, cardX + cardW - 9, cardY + 85);
+    ctx.fillText(`${zVal >= 0 ? '+' : ''}${zVal.toFixed(2)}σ`, cardX + cardW - 9, cardY + 81);
 
     ctx.restore();
   }
@@ -3222,8 +3461,8 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     Number(c.open_time_utc_ms || (c.openTimeSec ? c.openTimeSec * 1000 : 0))
   );
   const stepMs = PriceFormatter.stepMilliseconds(tab.timeframe);
-  const timeToX = (tMs) => DrawingGeometry.timeUtcToX(Number(tMs), visibleTimestamps, stepMs, 0, chartW);
-  const xToTime = (xPx) => DrawingGeometry.xToTimeUtc(xPx, visibleTimestamps, stepMs, 0, chartW, tab.timeframe);
+  const timeToX = (tMs) => DrawingGeometry.timeUtcToX(Number(tMs), visibleTimestamps, stepMs, 0, candlesPlotW);
+  const xToTime = (xPx) => DrawingGeometry.xToTimeUtc(xPx, visibleTimestamps, stepMs, 0, candlesPlotW, tab.timeframe);
   const spec = getInstrumentSpec(tab.symbolCode, tab.provider);
 
   ctx.save();
@@ -3951,6 +4190,12 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
     totalChartH,
     visible,
     slotW,
+    rightMarginSlots,
+    effectiveSlots,
+    candlesPlotW,
+    rightEdgeLaneW,
+    msbHudRect: renderedMsbHudRect,
+    estVolBadgeRect,
     minP,
     maxP,
     yToPrice,
@@ -3960,7 +4205,7 @@ export function renderCandlestickCanvas(canvas, tab, i18n) {
   canvas._chartLayout = {
     padLeft: 0,
     padTop: topPad,
-    plotW: chartW,
+    plotW: candlesPlotW,
     plotH: chartH,
     visible,
     visibleTimestamps,

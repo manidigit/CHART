@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.47.41] - 2026-12-03
+## [1.47.41] - 2026-12-05
+
+### Fixed (`RIGHT-EDGE-DECONFLICTION-01`: Dynamic Right-Edge Chart Margin, Coordinate Alignment & Smart HUD/Label De-Confliction — Web & Android Parity)
+- **Dynamic Right-Edge Breathing Whitespace (`host_subdomain/assets/js/components/chartRenderer.js`, `app/src/main/java/es/manico/chartintelligence/ui/components/Phase2IndicatorRenderer.kt`, `CandlestickCanvas.kt`):**
+  - Added shared `computeRightWhitespaceSlots(...)` on both Web and Android so when the chart is anchored at the live edge (`offset == 0` without active forecast horizon), trailing whitespace slots are automatically reserved (`max(5, round(visLen * 0.14))`, expanding to `max(7, round(visLen * 0.19))` up to `48` / `40` slots when right-side overlays like `VRVP`, `Pivot Points`, `S/R Zones`, `Strategy Signal`, or `MSB & OB Toolkit` are enabled; `2` buffer slots when a Forecast trajectory is active, `0` extra slots during historical scrollback `offset > 0`).
+  - Introduced `candlesPlotW = visible.length * slotW` and `axisPlotW = (visible.length + forecastHorizonSlots) * slotW` across Web rendering, time-axis ticks, `DrawingGeometry.timeUtcToX`/`xToTimeUtc`, and Android `CandlestickCanvas` tap/drag/draw coordinates so drawing tools, tap hit-testing, and crosshair tracking stay pixel-aligned with candlesticks.
+- **Right-Docked Label Queue & Badge De-Confliction:**
+  - Tracked `estVolBadgeRect` (`Est. Vol Profile`) on Web and tightened vertical queue collision thresholds (`minGap = 15px` / `15.5.dp`) for right-docked pills (`VAH/POC/VAL`, `R1–R3 / P / S1–S3`, `SUP/RES`), preventing badge stacking at the top-right corner.
+  - Enforced `msbRightBadgeLimitX` / `badgeRightLimitX` and `hudAvoidRect` in both `chartRenderer.js` and `Phase2IndicatorRenderer.drawMsbObToolkitOverlay(...)` so unmitigated Order Block badges (`★ HP-OB XX%`, `OB XX%`), `MSB Z±` tags, `OB/OS` callouts, and `H/L` callouts automatically clear the right-docked label lane, `Est. Vol Profile`, and the active HUD card.
+- **Smart 4-Corner `MSB & OB Toolkit` Mini-Dashboard HUD Placement:**
+  - Added `selectMsbHudPlacement(...)` on both Web and Android evaluating all 4 corners of the Main Price Pane (`Top-Right`, `Bottom-Right`, `Top-Left`, `Bottom-Left`), applying heavy collision penalties for latest bars (`last 10`), right-docked label lane (`rightLabelReserve`), `Est. Vol Profile`, `VRVP`, and bottom-left history boundary pills, and nesting Android's `msb_ob_mini_dashboard` inside the Price Pane `Box` so bottom placement never overlaps Volume/Oscillator sub-panes.
+- **Verification:**
+  - Added `RIGHT-EDGE-DECONFLICTION-01` in `tests/web_parity.test.mjs` (**73/73 passing**) and `rightEdgeWhitespace_andSmartMsbHudPlacement` in `Phase1AlgorithmsTest.kt` (**22/22 passing**, full Android APK build via `compile_applet` succeeded).
 
 ### Added (`MSB-OB-TOOLKIT`: Market Structure Break & OB Probability Toolkit [LuxAlgo] — Web & Android Parity)
 - **Cross-Platform Algorithm Parity (`host_subdomain/assets/js/algorithms/technicalIndicators.js`, `app/src/main/java/es/manico/chartintelligence/algorithms/Phase2IndicatorsAlgorithm.kt`):**

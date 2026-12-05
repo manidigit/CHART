@@ -3,6 +3,7 @@ package es.manico.chartintelligence.ui.components
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -391,6 +392,148 @@ object Phase2IndicatorRenderer {
         }
     }
 
+    enum class HudCorner {
+        TOP_END,
+        BOTTOM_END,
+        TOP_START,
+        BOTTOM_START
+    }
+
+    data class HudPlacementDecision(
+        val corner: HudCorner,
+        val rectPx: Rect,
+        val endPaddingPx: Float
+    )
+
+    fun computeRightWhitespaceSlots(
+        visibleCount: Int,
+        requestedVisibleCount: Int,
+        totalCandles: Int,
+        scrollOffsetFromRight: Int,
+        hasRightOverlays: Boolean
+    ): Pair<Int, Int> {
+        val safeVis = max(1, visibleCount)
+        val safeReq = max(12, requestedVisibleCount)
+        val rightMarginSlots = if (scrollOffsetFromRight == 0) {
+            val ratio = if (hasRightOverlays) 0.19f else 0.14f
+            val minSlots = if (hasRightOverlays) 7 else 5
+            (max(12, safeVis) * ratio).toInt().coerceIn(minSlots, 40)
+        } else {
+            0
+        }
+        val baseSlots = safeVis + rightMarginSlots
+        val underfilledSlots = if (totalCandles in 1 until safeReq && scrollOffsetFromRight == 0) {
+            totalCandles + rightMarginSlots
+        } else {
+            baseSlots
+        }
+        val effectiveSlots = max(baseSlots, min(safeReq + rightMarginSlots, underfilledSlots))
+        return rightMarginSlots to effectiveSlots
+    }
+
+    private fun rectsOverlap(a: Rect, b: Rect, pad: Float = 2f): Boolean {
+        return !(a.right + pad <= b.left ||
+            b.right + pad <= a.left ||
+            a.bottom + pad <= b.top ||
+            b.bottom + pad <= a.top)
+    }
+
+    fun selectMsbHudPlacement(
+        plotWidthPx: Float,
+        pricePaneHeightPx: Float,
+        cardWidthPx: Float,
+        cardHeightPx: Float,
+        marginPx: Float,
+        rightLabelReservePx: Float,
+        hasBottomLeftPill: Boolean,
+        bottomLeftPillReservePx: Float,
+        visibleSlice: List<CandleBar>,
+        slotW: Float,
+        bodyW: Float,
+        priceToY: (Double) -> Float
+    ): HudPlacementDecision {
+        val safeW = min(cardWidthPx, max(80f, plotWidthPx - marginPx * 2f))
+        val safeH = min(cardHeightPx, max(56f, pricePaneHeightPx - marginPx * 2f))
+        val rightInsetPx = max(marginPx, rightLabelReservePx + marginPx)
+        val maxRightX = max(marginPx, plotWidthPx - safeW - rightInsetPx)
+        val rightX = if (maxRightX >= marginPx) maxRightX else max(marginPx, plotWidthPx - safeW - marginPx)
+        val effectiveRightEndPad = max(marginPx, plotWidthPx - (rightX + safeW))
+
+        val candidates = listOf(
+            HudPlacementDecision(
+                corner = HudCorner.TOP_END,
+                rectPx = Rect(rightX, marginPx, rightX + safeW, marginPx + safeH),
+                endPaddingPx = effectiveRightEndPad
+            ),
+            HudPlacementDecision(
+                corner = HudCorner.BOTTOM_END,
+                rectPx = Rect(
+                    rightX,
+                    max(marginPx, pricePaneHeightPx - safeH - marginPx),
+                    rightX + safeW,
+                    max(marginPx + safeH, pricePaneHeightPx - marginPx)
+                ),
+                endPaddingPx = effectiveRightEndPad
+            ),
+            HudPlacementDecision(
+                corner = HudCorner.TOP_START,
+                rectPx = Rect(marginPx, marginPx, marginPx + safeW, marginPx + safeH),
+                endPaddingPx = marginPx
+            ),
+            HudPlacementDecision(
+                corner = HudCorner.BOTTOM_START,
+                rectPx = Rect(
+                    marginPx,
+                    max(
+                        marginPx,
+                        pricePaneHeightPx - safeH - (if (hasBottomLeftPill) bottomLeftPillReservePx else marginPx)
+                    ),
+                    marginPx + safeW,
+                    max(
+                        marginPx + safeH,
+                        pricePaneHeightPx - (if (hasBottomLeftPill) bottomLeftPillReservePx else marginPx)
+                    )
+                ),
+                endPaddingPx = marginPx
+            )
+        )
+
+        val halfBody = max(2f, bodyW * 0.65f)
+        val latestStart = max(0, visibleSlice.size - 10)
+        val rightLaneRect = if (rightLabelReservePx > marginPx) {
+            Rect(plotWidthPx - rightLabelReservePx, 0f, plotWidthPx, pricePaneHeightPx)
+        } else null
+
+        var best = candidates.first()
+        var bestScore = Float.POSITIVE_INFINITY
+        for ((idx, cand) in candidates.withIndex()) {
+            var score = idx * 0.1f
+            for (i in visibleSlice.indices) {
+                val bar = visibleSlice[i]
+                val cx = (i + 0.5f) * slotW
+                val yHi = priceToY(bar.high.toDouble())
+                val yLo = priceToY(bar.low.toDouble())
+                val barRect = Rect(
+                    cx - halfBody,
+                    min(yHi, yLo) - 4f,
+                    cx + halfBody,
+                    max(yHi, yLo) + 4f
+                )
+                if (rectsOverlap(cand.rectPx, barRect, 3f)) {
+                    score += if (i >= latestStart) 180f else 100f
+                }
+            }
+            if (rightLaneRect != null && rectsOverlap(cand.rectPx, rightLaneRect, 2f)) {
+                score += 220f
+            }
+            if (score < bestScore) {
+                bestScore = score
+                best = cand
+            }
+        }
+        return best
+    }
+
     /**
      * Renders Market Structure Break & OB Probability Toolkit [LuxAlgo]:
      * (a) Intraday UTC Session Range boxes (Sydney, Tokyo, London, New York)
@@ -409,7 +552,10 @@ object Phase2IndicatorRenderer {
         priceToY: (Double) -> Float,
         showSessions: Boolean,
         isDarkTheme: Boolean,
-        preferences: ChartPreferences
+        preferences: ChartPreferences,
+        candlesPlotW: Float = canvasW,
+        rightLabelReservePx: Float = 0f,
+        hudAvoidRect: Rect? = null
     ) {
         if (visibleCount <= 0) return
         val bullCol = preferences.msbObBullColor
@@ -418,15 +564,21 @@ object Phase2IndicatorRenderer {
         val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
         val midDash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
 
-        data class BadgeRect(val x: Float, val y: Float, val w: Float, val h: Float)
-        val placedBadges = mutableListOf<BadgeRect>()
+        val placedBadges = mutableListOf<Rect>()
+        val badgeRightLimitX = (canvasW - (if (rightLabelReservePx > 0f) rightLabelReservePx + 6f else 6f))
+            .coerceAtLeast(48f)
         fun reserveBadge(bx: Float, by: Float, bw: Float, bh: Float): Boolean {
-            for (prev in placedBadges) {
-                val ox = !(bx + bw + 4f < prev.x || prev.x + prev.w + 4f < bx)
-                val oy = !(by + bh + 3f < prev.y || prev.y + prev.h + 3f < by)
-                if (ox && oy) return false
+            if (bx < 2f || bx + bw > badgeRightLimitX || by < 2f || by + bh > pricePaneH - 2f) {
+                return false
             }
-            placedBadges.add(BadgeRect(bx, by, bw, bh))
+            val cand = Rect(bx, by, bx + bw, by + bh)
+            if (hudAvoidRect != null && rectsOverlap(cand, hudAvoidRect, 4f)) {
+                return false
+            }
+            for (prev in placedBadges) {
+                if (rectsOverlap(cand, prev, 3.5f)) return false
+            }
+            placedBadges.add(cand)
             return true
         }
 
@@ -493,7 +645,7 @@ object Phase2IndicatorRenderer {
                 val x2 = if (ob.isMitigated) {
                     max(x1 + slotW, (localEnd + 0.9f) * slotW)
                 } else {
-                    max(x1 + slotW * 2f, canvasW - 2f)
+                    max(x1 + slotW * 2f, canvasW - 4f)
                 }
                 val yTop = priceToY(ob.top)
                 val yBot = priceToY(ob.bottom)
@@ -507,18 +659,18 @@ object Phase2IndicatorRenderer {
                 if (isHp) {
                     val brush = Brush.horizontalGradient(
                         colors = listOf(
-                            baseCol.copy(alpha = if (isMit) 0.11f else 0.27f),
-                            hpCol.copy(alpha = if (isMit) 0.05f else 0.14f)
+                            baseCol.copy(alpha = if (isMit) 0.11f else 0.25f),
+                            hpCol.copy(alpha = if (isMit) 0.05f else 0.12f)
                         ),
                         startX = x1,
                         endX = x2
                     )
                     drawRect(brush = brush, topLeft = Offset(x1, topY), size = Size(x2 - x1, boxH))
                     drawRect(
-                        color = hpCol.copy(alpha = if (isMit) 0.35f else 0.92f),
+                        color = hpCol.copy(alpha = if (isMit) 0.35f else 0.90f),
                         topLeft = Offset(x1, topY),
                         size = Size(x2 - x1, boxH),
-                        style = Stroke(width = if (isMit) 1.2f else 2.2f, pathEffect = if (isMit) dash else null)
+                        style = Stroke(width = if (isMit) 1.2f else 2.1f, pathEffect = if (isMit) dash else null)
                     )
                     // Directional left accent strip
                     drawRect(
@@ -528,12 +680,12 @@ object Phase2IndicatorRenderer {
                     )
                 } else {
                     drawRect(
-                        color = baseCol.copy(alpha = if (isMit) 0.055f else 0.13f),
+                        color = baseCol.copy(alpha = if (isMit) 0.05f else 0.12f),
                         topLeft = Offset(x1, topY),
                         size = Size(x2 - x1, boxH)
                     )
                     drawRect(
-                        color = baseCol.copy(alpha = if (isMit) 0.24f else 0.56f),
+                        color = baseCol.copy(alpha = if (isMit) 0.24f else 0.54f),
                         topLeft = Offset(x1, topY),
                         size = Size(x2 - x1, boxH),
                         style = Stroke(width = 1.2f, pathEffect = if (isMit) midDash else null)
@@ -551,7 +703,7 @@ object Phase2IndicatorRenderer {
                     )
                 }
 
-                // Score badge
+                // Score badge placed clear of right-docked pills, latest candles, and HUD
                 val labelText = if (isHp) {
                     "★ HP-OB ${ob.score}%${if (isMit) "·M" else ""}"
                 } else {
@@ -560,19 +712,34 @@ object Phase2IndicatorRenderer {
                 val tw = textPaint.measureText(labelText)
                 val bw = tw + 8f * density
                 val bh = 13f * density
-                val bx = min(canvasW - bw - 4f, max(x1 + 5f * density, x2 - bw - 4f))
+                val maxAllowedBx = max(4f, badgeRightLimitX - bw)
+                val candidateBxList = if (isMit) {
+                    listOf(
+                        min(maxAllowedBx, max(x1 + 5f * density, x2 - bw - 4f)),
+                        max(4f, x1 + 5f * density)
+                    )
+                } else {
+                    listOf(
+                        min(maxAllowedBx, max(x1 + 5f * density, candlesPlotW + 5f * density)),
+                        min(maxAllowedBx, max(x1 + 5f * density, candlesPlotW - bw - 6f)),
+                        max(4f, x1 + 5f * density)
+                    )
+                }
                 val by = (if (boxH >= bh + 2f) topY + (boxH - bh) / 2f else topY - bh - 2f)
                     .coerceIn(4f, max(4f, pricePaneH - bh - 4f))
-                if (x2 - x1 >= 34f * density && reserveBadge(bx, by, bw, bh)) {
-                    drawRect(color = pillBgColor, topLeft = Offset(bx, by), size = Size(bw, bh))
+                val placedBx = if (x2 - x1 >= 34f * density) {
+                    candidateBxList.firstOrNull { reserveBadge(it, by, bw, bh) }
+                } else null
+                if (placedBx != null) {
+                    drawRect(color = pillBgColor, topLeft = Offset(placedBx, by), size = Size(bw, bh))
                     drawRect(
                         color = (if (isHp) hpCol else baseCol).copy(alpha = if (isMit) 0.35f else 0.85f),
-                        topLeft = Offset(bx, by),
+                        topLeft = Offset(placedBx, by),
                         size = Size(bw, bh),
                         style = Stroke(width = 1.1f)
                     )
                     textPaint.color = (if (isHp) hpCol else baseCol).toArgb()
-                    drawContext.canvas.nativeCanvas.drawText(labelText, bx + 4f * density, by + bh - 3.2f * density, textPaint)
+                    drawContext.canvas.nativeCanvas.drawText(labelText, placedBx + 4f * density, by + bh - 3.2f * density, textPaint)
                 }
             }
 
@@ -606,7 +773,8 @@ object Phase2IndicatorRenderer {
                 val tw = textPaint.measureText(tag)
                 val bw = tw + 8f * density
                 val bh = 12.5f * density
-                val bx = ((x1 + x2) / 2f - bw / 2f).coerceIn(4f, max(4f, canvasW - bw - 4f))
+                val maxMsbBx = max(4f, badgeRightLimitX - bw)
+                val bx = ((x1 + x2) / 2f - bw / 2f).coerceIn(4f, maxMsbBx)
                 var by = if (msb.direction == 1) y - bh - 3f else y + 3f
                 if (!reserveBadge(bx, by, bw, bh)) {
                     by = if (msb.direction == 1) y + 3f else y - bh - 3f
