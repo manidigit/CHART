@@ -17,6 +17,19 @@ jobs:
     name: Forecast web parity and syntax
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: forecast-test
+          MARIADB_DATABASE: forecast_test
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,6 +41,17 @@ jobs:
 
       - name: Run web parity tests
         run: node --test tests/web_parity.test.mjs
+
+      - name: Test model performance against MariaDB
+        env:
+          CI_FORECAST_TEST_DSN: "mysql:host=127.0.0.1;port=${{ job.services.mariadb.ports[3306] }};dbname=forecast_test"
+        run: |
+          php -m | grep -q '^pdo_mysql
+        run: |
+          find host_subdomain/assets/js -name '*.js' -print0 | xargs -0 -n1 node --check
+          find host_subdomain/api -name '*.php' -print0 | xargs -0 -n1 php -l
+ || (sudo apt-get update && sudo apt-get install -y php-mysql)
+          php tests/forecast_model_performance_test.php
 
       - name: Check web syntax
         run: |
