@@ -1,9 +1,9 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.43';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.44';
 import {
   state,
   escapeHtml,
   getIndicatorColorPalette,
-} from '../core/store.js?v=1.47.43';
+} from '../core/store.js?v=1.47.44';
 
 const DRAWING_TYPE_LABELS = {
   horizontal_line: { en: 'Horizontal Line', fa: 'خط افقی' },

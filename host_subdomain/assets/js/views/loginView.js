@@ -1,4 +1,4 @@
-import { state, escapeHtml } from '../core/store.js?v=1.47.43';
+import { state, escapeHtml } from '../core/store.js?v=1.47.44';
 
 export function renderLoginScreen(i18n) {
   const isReg = state.isOwnerRegistered;

@@ -3,7 +3,7 @@ import {
   clampHorizonBars,
   enforceMonotonicQuantiles,
   roundToSignificant,
-} from './forecastContract.js?v=1.47.43';
+} from './forecastContract.js?v=1.47.44';
 
 export const CANONICAL_ANALOG_HORIZON = 60;
 export const CANONICAL_ANALOG_EMBARGO = Math.max(5, Math.ceil(0.25 * CANONICAL_ANALOG_HORIZON)); // 15 bars

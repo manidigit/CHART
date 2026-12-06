@@ -1,4 +1,4 @@
-import { I18nManager } from './core/i18n.js?v=1.47.43';
+import { I18nManager } from './core/i18n.js?v=1.47.44';
 import {
   state,
   PROVIDER_METHODS_CATALOG,
@@ -44,7 +44,7 @@ import {
   invalidateTabStructuralForecastIfStale,
   reconcileTabStructuralForecastOnRender,
   isCandleKeyHydratedFromServer,
-} from './core/store.js?v=1.47.43';
+} from './core/store.js?v=1.47.44';
 import {
   syncServerAuthStatus,
   fetchSystemStatus,
@@ -73,34 +73,34 @@ import {
   updateAdminUser,
   revokeAdminUserSessions,
   deleteAdminUser,
-} from './services/apiService.js?v=1.47.43';
-import { requestStructuralForecastForTab } from './services/structuralForecastService.js?v=1.47.43';
-import { computeStructuralForecast } from './algorithms/structuralForecastEngine.js?v=1.47.43';
-import { PriceFormatter } from './algorithms/priceFormatter.js?v=1.47.43';
-import { GapDetector } from './algorithms/gapDetector.js?v=1.47.43';
-import { DrawingGeometry, PHASE2_DRAWING_TOOLS } from './algorithms/drawingGeometry.js?v=1.47.43';
-import { parseHistoricalBytes, isImageBytesOrFilename } from './algorithms/candleImport.js?v=1.47.43';
-import { renderCandlestickCanvas } from './components/chartRenderer.js?v=1.47.43';
-import { renderLoginScreen } from './views/loginView.js?v=1.47.43';
+} from './services/apiService.js?v=1.47.44';
+import { requestStructuralForecastForTab } from './services/structuralForecastService.js?v=1.47.44';
+import { computeStructuralForecast } from './algorithms/structuralForecastEngine.js?v=1.47.44';
+import { PriceFormatter } from './algorithms/priceFormatter.js?v=1.47.44';
+import { GapDetector } from './algorithms/gapDetector.js?v=1.47.44';
+import { DrawingGeometry, PHASE2_DRAWING_TOOLS } from './algorithms/drawingGeometry.js?v=1.47.44';
+import { parseHistoricalBytes, isImageBytesOrFilename } from './algorithms/candleImport.js?v=1.47.44';
+import { renderCandlestickCanvas } from './components/chartRenderer.js?v=1.47.44';
+import { renderLoginScreen } from './views/loginView.js?v=1.47.44';
 import {
   renderTopHeaderBar,
   renderBottomChartBar,
   renderIndicatorsModal,
-} from './views/headerView.js?v=1.47.43';
-import { renderObjectTreeModal } from './views/objectTreeView.js?v=1.47.43';
-import { renderLeftToolRail, renderMobileBottomSheet } from './views/toolRailView.js?v=1.47.43';
+} from './views/headerView.js?v=1.47.44';
+import { renderObjectTreeModal } from './views/objectTreeView.js?v=1.47.44';
+import { renderLeftToolRail, renderMobileBottomSheet } from './views/toolRailView.js?v=1.47.44';
 import {
   renderRightSplitPanel,
   renderSymbolOverviewModal,
   renderSymbolBadge,
-} from './views/watchlistView.js?v=1.47.43';
-import { renderSettingsModal } from './views/settingsView.js?v=1.47.43';
-import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.43';
-import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.43';
-import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.43';
-import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.43';
-import { defaultForecastLedger } from './forecast/forecastLedger.js?v=1.47.43';
-import { computeSmcPrediction } from './forecast/smcPredictionEngine.js?v=1.47.43';
+} from './views/watchlistView.js?v=1.47.44';
+import { renderSettingsModal } from './views/settingsView.js?v=1.47.44';
+import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.44';
+import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.44';
+import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.44';
+import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.44';
+import { defaultForecastLedger } from './forecast/forecastLedger.js?v=1.47.44';
+import { computeSmcPrediction } from './forecast/smcPredictionEngine.js?v=1.47.44';
 
 const i18n = new I18nManager();
 let forecastReplayPlaybackIntervalId = null;

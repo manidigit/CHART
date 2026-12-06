@@ -143,6 +143,7 @@ jobs:
       - name: Run web checks
         run: |
           npm test
+          php tests/forecast_model_performance_test.php
           find host_subdomain/api -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Upload Subdomain Web Package Artifact (Public-Safe)
