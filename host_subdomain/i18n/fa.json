@@ -1,4 +1,7 @@
 {
+  "maintenance_tab": "نگهداری",
+  "maintenance_csv_import": "ورود تاریخچه CSV",
+  "maintenance_csv_help": "فایل CSV حاوی داده‌های تاریخی کندل را انتخاب کنید.",
   "app_name": "Chart Intelligence",
   "app_subtitle": "سامانه هوشمند تحلیل نمودارهای مالی · فاز ۱",
   "nav_watchlist": "واچ‌لیست",

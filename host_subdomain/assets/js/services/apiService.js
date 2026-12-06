@@ -26,10 +26,10 @@ import {
   safeLocalStorageSet,
   markCandleKeyHydratedFromServer,
   isCandleKeyHydratedFromServer,
-} from '../core/store.js?v=1.47.41';
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.41';
-import { TimeframeAggregator } from '../algorithms/timeframeAggregator.js?v=1.47.41';
-import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.41';
+} from '../core/store.js?v=1.47.42';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.42';
+import { TimeframeAggregator } from '../algorithms/timeframeAggregator.js?v=1.47.42';
+import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.42';
 
 const STORAGE_OFFLINE_SALT = 'ci_offline_pw_salt';
 const STORAGE_OFFLINE_HASH = 'ci_offline_pw_hash';
@@ -1455,13 +1455,6 @@ async function fetchFromBackend(symbolCode, provider, timeframe, limit = 2500, f
   const stepMs = PriceFormatter.stepMilliseconds(normTf);
   const expectedLastClosedOpenMs = computeExpectedLastClosedOpenMs(normTf, nowMs, symbolCode);
 
-  const byok = getLocalByokKeys();
-  let userApiKey = '';
-  if (provider === 'twelve_data' && byok.twelveDataApiKey) {
-    userApiKey = String(byok.twelveDataApiKey).trim();
-  } else if (provider === 'stooq' && byok.stooqApiKey) {
-    userApiKey = String(byok.stooqApiKey).trim();
-  }
   const reqLimit =
     !forceBackfill && lastLocalOpenMs > 0
       ? Math.min(safeLimit, Math.max(32, Math.ceil(Math.max(0, nowMs - lastLocalOpenMs) / Math.max(1, stepMs)) + 16))
@@ -1491,11 +1484,7 @@ async function fetchFromBackend(symbolCode, provider, timeframe, limit = 2500, f
   }
 
   try {
-    const reqHeaders = {};
-    if (userApiKey) {
-      reqHeaders['X-Provider-Api-Key'] = userApiKey;
-    }
-    const res = await fetchWithTimeout(url, { cache: 'no-store', headers: reqHeaders }, 10000, abortSignal);
+    const res = await fetchWithTimeout(url, { cache: 'no-store' }, 10000, abortSignal);
     const json = await res.json();
     if (res.ok && json && json.ok && json.data) {
       syncOk = true;

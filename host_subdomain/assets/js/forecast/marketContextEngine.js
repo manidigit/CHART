@@ -1,5 +1,5 @@
-import { TechnicalIndicators } from '../algorithms/technicalIndicators.js?v=1.47.41';
-import { TechnicalAnalysisCore } from '../algorithms/technicalAnalysisCore.js?v=1.47.41';
+import { TechnicalIndicators } from '../algorithms/technicalIndicators.js?v=1.47.42';
+import { TechnicalAnalysisCore } from '../algorithms/technicalAnalysisCore.js?v=1.47.42';
 
 /**
  * Shared Market Context & Structure Engine (Master Plan §4) &

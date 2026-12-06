@@ -1,6 +1,6 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.41';
-import { TechnicalIndicators } from '../algorithms/technicalIndicators.js?v=1.47.41';
-import { state, getAssetClass, escapeHtml, getInstrumentSpec, getCachedOrAggregatedCandles } from '../core/store.js?v=1.47.41';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.42';
+import { TechnicalIndicators } from '../algorithms/technicalIndicators.js?v=1.47.42';
+import { state, getAssetClass, escapeHtml, getInstrumentSpec, getCachedOrAggregatedCandles } from '../core/store.js?v=1.47.42';
 
 export function getSymbolCategoryKey(symbolCode) {
   const code = String(symbolCode || '').toUpperCase();
@@ -1594,7 +1594,7 @@ export function renderSymbolOverviewModal(i18n) {
   const realMetrics = computeRealOverviewMetrics(slicedCandles, sym.decimals, i18n);
   const rangeSpan = Math.max(0.00001, d.dayHigh - d.dayLow);
   const posPct = Math.max(4, Math.min(96, Math.round(((d.lastClose - d.dayLow) / rangeSpan) * 100)));
-  const activeSubTab = state.symbolOverviewSubTab || 'OVERVIEW';
+  const activeSubTab = state.symbolOverviewSubTab === 'NEWS' ? 'OVERVIEW' : (state.symbolOverviewSubTab || 'OVERVIEW');
 
   const miniCandles = slicedCandles.slice(-48);
   let minP = Infinity;
@@ -1633,7 +1633,6 @@ export function renderSymbolOverviewModal(i18n) {
 
   const subTabs = [
     { key: 'OVERVIEW', label: i18n.t('symbol_overview_tab_overview') || 'Overview' },
-    { key: 'NEWS', label: i18n.t('symbol_overview_tab_news') || 'News' },
     { key: 'MINDS', label: i18n.t('symbol_overview_tab_minds') || 'Minds' },
     { key: 'IDEAS', label: i18n.t('symbol_overview_tab_ideas') || 'Ideas' },
   ];
@@ -1643,167 +1642,12 @@ export function renderSymbolOverviewModal(i18n) {
     .filter((s) => s.symbolCode !== sym.symbolCode && getAssetClass(s.symbolCode) === profileMeta.assetClass)
     .slice(0, 4);
 
-  const intelEntry = state.symbolIntelCache && state.symbolIntelCache[sym.symbolCode];
-  const intel = intelEntry ? intelEntry.data : (sym.intel || null);
   const d1ForSeasonals = getCachedOrAggregatedCandles(sym.symbolCode, sym.activeProvider, 'D1');
   const seasonals = computeMultiYearSeasonals(d1ForSeasonals.length > 0 ? d1ForSeasonals : (sym.timeframe === 'D1' ? fullCandles : []));
-  const isStockSymbol = getSymbolCategoryKey(sym.symbolCode) === 'STOCKS' || (intel && intel.asset_class === 'STOCKS');
   const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   let tabBodyHtml = '';
-  if (activeSubTab === 'NEWS') {
-    const isFa = i18n.getCurrentLanguage() === 'fa';
-    const feedStatus = d.isLive
-      ? (isFa ? 'فید فعال و همگام' : 'Active & Synchronized')
-      : (isFa ? 'بازار بسته / آخرین کلوز ذخیره‌شده' : 'Market Closed / Archived Close');
-    const newsList = (intel && Array.isArray(intel.news)) ? intel.news : [];
-    const secList = (intel && Array.isArray(intel.sec_filings)) ? intel.sec_filings : [];
-    const macroList = (intel && Array.isArray(intel.macro_events)) ? intel.macro_events : [];
-    const intermarketList = (intel && Array.isArray(intel.intermarket)) ? intel.intermarket : [];
-
-    tabBodyHtml = `
-      <div class="card-subtle" style="margin-bottom: 10px;">
-        <div class="row-between" style="margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
-          <div style="font-size: 13px; font-weight: 700; color: var(--text-strong);">
-            ${sym.symbolCode} — ${i18n.t('symbol_overview_tab_news') || 'Live News & External Intel'}
-          </div>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span class="ltr-num" style="font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.14); color: #38BDF8;">EXTERNAL_LIVE</span>
-            <button type="button" class="btn btn-sm" data-action="refresh-symbol-intel" data-symbol="${escapeHtml(sym.symbolCode)}">↻</button>
-          </div>
-        </div>
-        <div class="row-between ltr-num" style="font-size: 12px; margin-bottom: 6px;">
-          <span style="color: var(--text-muted);">Asset Class / Source</span>
-          <strong>${profileMeta.assetClass} · ${badge.providerTag} (${feedStatus})</strong>
-        </div>
-        ${
-          !intel
-            ? `<div style="font-size: 11.5px; color: var(--text-muted); padding: 8px 0;">${isFa ? 'در حال دریافت فید زنده اخبار و داده‌های کلان...' : 'Fetching live RSS, macro & intermarket feed...'}</div>`
-            : newsList.length === 0
-              ? `<div style="font-size: 11.5px; color: var(--text-muted); padding: 6px 0;">${isFa ? 'در این لحظه سرفصل خبری تازه‌ای از فید عمومی برای این نماد بازگشت داده نشد.' : 'No live RSS headlines currently returned for this instrument.'}</div>`
-              : newsList
-                  .map(
-                    (n) => `
-                  <a href="${escapeHtml(n.url)}" target="_blank" rel="noopener noreferrer" style="display: block; padding: 7px 0; border-top: 1px solid rgba(120,123,134,0.14); text-decoration: none;">
-                    <div style="font-size: 12px; font-weight: 600; color: var(--text-strong); line-height: 1.4;">${escapeHtml(n.title)}</div>
-                    <div class="ltr-num" style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">
-                      ${escapeHtml(n.publisher || 'Feed')} · ${escapeHtml(String(n.published_utc || '').replace('T', ' ').slice(0, 16))} UTC · <span style="color: #38BDF8;">${escapeHtml(n.source_type || 'EXTERNAL_LIVE')}</span>
-                    </div>
-                  </a>
-                `
-                  )
-                  .join('')
-        }
-      </div>
-
-      ${
-        isStockSymbol
-          ? `
-        <div class="card-subtle" style="margin-bottom: 10px;">
-          <div class="row-between" style="margin-bottom: 8px;">
-            <strong style="font-size: 12.5px; color: var(--text-strong);">SEC EDGAR Filings (10-K / 10-Q / 8-K)</strong>
-            <span class="ltr-num" style="font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.14); color: #38BDF8;">EXTERNAL_LIVE</span>
-          </div>
-          ${
-            secList.length > 0
-              ? secList
-                  .map(
-                    (f) => `
-                  <a href="${escapeHtml(f.url)}" target="_blank" rel="noopener noreferrer" class="row-between ltr-num" style="font-size: 11.5px; padding: 6px 0; border-top: 1px solid rgba(120,123,134,0.14); text-decoration: none; color: var(--text);">
-                    <span><strong style="color: var(--primary);">${escapeHtml(f.form)}</strong> · ${escapeHtml(f.description || f.form)}</span>
-                    <span style="color: var(--text-muted);">${escapeHtml(f.filing_date)} ↗</span>
-                  </a>
-                `
-                  )
-                  .join('')
-              : `<div style="font-size: 11px; color: var(--text-muted);">${escapeHtml((intel && intel.sec_notice) || 'SEC EDGAR filings unavailable for this ticker.')}</div>`
-          }
-        </div>
-      `
-          : ''
-      }
-
-      ${
-        macroList.length > 0
-          ? `
-        <div class="card-subtle" style="margin-bottom: 10px;">
-          <div class="row-between" style="margin-bottom: 8px;">
-            <strong style="font-size: 12.5px; color: var(--text-strong);">${isFa ? 'تقویم رویدادهای کلان (Macro Schedule)' : 'Macro Release Schedule (UTC)'}</strong>
-            <span class="ltr-num" style="font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.14); color: #38BDF8;">EXTERNAL_LIVE</span>
-          </div>
-          ${macroList
-            .map(
-              (ev) => `
-              <div class="row-between ltr-num" style="font-size: 11.5px; padding: 5px 0; border-top: 1px solid rgba(120,123,134,0.12); gap: 8px;">
-                <span style="color: var(--text); font-weight: 600;">${escapeHtml(ev.title)}</span>
-                <span style="color: ${ev.relevance === 'HIGH' ? 'var(--gold)' : 'var(--text-muted)'}; white-space: nowrap;">${escapeHtml(String(ev.scheduled_utc || '').replace('T', ' ').slice(0, 16))}Z</span>
-              </div>
-            `
-            )
-            .join('')}
-        </div>
-      `
-          : ''
-      }
-
-      ${
-        intermarketList.length > 0
-          ? `
-        <div class="card-subtle" style="margin-bottom: 10px;">
-          <div class="row-between" style="margin-bottom: 8px;">
-            <strong style="font-size: 12.5px; color: var(--text-strong);">${isFa ? 'همبستگی بین‌بازاری ۶۰ روزه' : 'Intermarket Benchmarks & 60d Correlation'}</strong>
-            <span class="ltr-num" style="font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.14); color: #38BDF8;">EXTERNAL_LIVE</span>
-          </div>
-          ${intermarketList
-            .map((im) => {
-              const imBull = Number(im.change_pct || 0) >= 0;
-              const corrStr = im.corr_60d !== null && im.corr_60d !== undefined ? `r=${Number(im.corr_60d).toFixed(2)}` : 'r=—';
-              return `
-                <div class="row-between ltr-num" style="font-size: 11.5px; padding: 5px 0; border-top: 1px solid rgba(120,123,134,0.12);">
-                  <span style="font-weight: 600; color: var(--text);">${escapeHtml(im.label)} <span style="color: var(--text-muted);">(${escapeHtml(im.ticker)})</span></span>
-                  <span>
-                    <strong>${Number(im.last_price).toFixed(2)}</strong>
-                    <span style="color: ${imBull ? 'var(--bull)' : 'var(--bear)'}; margin-left: 6px;">${imBull ? '+' : ''}${Number(im.change_pct).toFixed(2)}%</span>
-                    <span style="color: var(--primary); margin-left: 6px;">${corrStr}</span>
-                  </span>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-      `
-          : ''
-      }
-
-      ${
-        peerSymbols.length > 0
-          ? `
-        <div class="card-subtle">
-          <div style="font-size: 12.5px; font-weight: 700; color: var(--text-strong); margin-bottom: 8px;">
-            ${isFa ? `نمادهای هم‌دسته (${profileMeta.assetClass})` : `Related ${profileMeta.assetClass} Instruments`}
-          </div>
-          ${peerSymbols
-            .map((peer) => {
-              const pd = computeDayStats(peer);
-              const ppct = pd.prevClose > 0 ? PriceFormatter.formatSignedPct(pd.prevClose, pd.lastClose) : '+0.00%';
-              const pBull = pd.lastClose >= pd.prevClose;
-              return `
-                <div class="row-between ltr-num" style="font-size: 12px; padding: 5px 0; border-bottom: 1px solid rgba(120,123,134,0.12); cursor: pointer;" data-action="open-symbol-overview" data-symbol="${peer.symbolCode}">
-                  <span style="font-weight: 700; color: var(--text-strong);">${peer.symbolCode}</span>
-                  <span>
-                    <strong>${PriceFormatter.formatPrice(pd.lastClose, peer.decimals)}</strong>
-                    <span style="color: ${pBull ? 'var(--bull)' : 'var(--bear)'}; margin-left: 8px; font-weight: 700;">${ppct}</span>
-                  </span>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-      `
-          : ''
-      }
-    `;
-  } else if (activeSubTab === 'MINDS') {
+  if (activeSubTab === 'MINDS') {
     if (!realMetrics.hasCandles) {
       tabBodyHtml = `
         <div class="card-subtle" style="text-align: center; padding: 18px;">

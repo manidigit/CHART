@@ -1,5 +1,15 @@
 # CHART — وضعیت واقعی قابلیت‌ها و نقشه راه توسعه (`ROADMAP_BACKLOG`)
 
+## دامنه نسخه وب 1.47.42
+
+- TradingView تنها فید فعال کندل است. درخواست منابع قدیمی فقط آرشیو همان سری را می‌خواند. شناسه سری و تاریخچه ذخیره‌شده حفظ شده‌اند.
+- گردش وب روی کندل بسته‌شده، اجرای پیش‌بینی، ذخیره و مرور نتیجه تمرکز دارد. Strategy Lab و پنل خبر و داده بیرونی از وب کنار گذاشته شده‌اند.
+- واچ‌لیست حساب جدید با Brent، طلا، بیت‌کوین و S&P 500 در D1 آغاز می‌شود. حساب‌های قبلی انتخاب خود را از فضای کاری بازیابی می‌کنند.
+- CSV در تنظیمات نگهداری در دسترس است. پنل پیشرفته پیش‌بینی و ارزیابی خارج از نمونه برای پژوهش باقی می‌مانند.
+- توسعه Python و Chronos-2 بعد از تهیه سرور مستقل بررسی می‌شود. کد پژوهشی در Git نگهداری و از بسته انتشار وب کنار گذاشته شده است.
+- توسعه اندروید پس از تکمیل نسخه وب بازبینی می‌شود. بیلد APK به اجرای دستی محدود شده است.
+
+
 > **نسخه:** `1.47.41` · **تاریخ ممیزی واقعی در کد:** `2026-11-24`  
 > این سند تفاوت بین **قابلیت‌های پیاده‌سازی‌شده و تأییدشده در کد فعلی (`v1.47.41`)** (شامل هسته تحلیل تکنیکال `ta-core/1.1`، درخت اشیاء `UI-02`، شبیه‌ساز آفلاین استراتژی `strategy-sim/1.0`، پنل مدیریت چندکاربره `Admin RBAC` در وب و اندروید، و استاندارد یکپارچه **`Rev 2.3`** روی هر ۳ مدل ترجیحی **`Causal Historical Analogs`، `Structural JS` و `SMC Prediction Engine`** با ثبات افق `0.0000` و سازگاری چندتایم‌فریمی `Hybrid Two-Cluster MTF`) را از **بک‌لاگ باقی‌مانده (گزارش ارزیابی آماری OOS زنده تمام نمادها، اتصال آینده سرور مستقل Python/Chronos-2، فاز ۵ حاکمیت مدل و آزمون‌های عملیاتی cPanel زنده)** به‌طور دقیق و صادقانه جدا می‌کند.
 
@@ -94,7 +104,7 @@
 
 ### فاز ۴ — موتور پیش‌بینی قیمت (نسخه مرورگری وب فعال در `v1.47.41` · سرور Python موکول به تهیه سرور مستقل)
 
-> **وضعیت فعلی در `v1.47.41`:** وب (`host_subdomain/`) اکنون با **Unified Browser-Native Forecast Studio** (۱۲ پنل کامل، `AUTO (OOS Best)`، **`Causal Historical Analogs`**، **`Structural JS`**، **`SMC Prediction Engine` (`smc_prediction_js`)**، ۱۰ مدل Native رجیستری، `Calibrated Ensemble`، ۳ حالت رندر بدون OHLC جعلی، `Coordinated MTF`، `Compare Overlays`، `Historical Replay`، کش LRU، کراس‌هیر تعاملی و `ForecastLedger` محلی SHA-256) فعال است و رابط قدیمی Legacy در `v1.47.38` به‌طور دائمی پاک‌سازی شده است. فایل‌های `Chronos-2` (`host_subdomain/api/v1/chronos2_forecast.php`, `host_subdomain/scripts/chronos2_worker.py`, `.github/workflows/chronos2-manual-forecast.yml`) روی هاست اشتراکی به‌صورت `Shelved` حفظ شده‌اند تا پس از تهیه سرور مستقل Python بازبینی و متصل شوند. تب `Forecast` اندروید تا پایان پایدارسازی غیرفعال باقی می‌ماند.
+> **وضعیت فعلی در `v1.47.41`:** وب (`host_subdomain/`) اکنون با **Unified Browser-Native Forecast Studio** (۱۲ پنل کامل، `AUTO (OOS Best)`، **`Causal Historical Analogs`**، **`Structural JS`**، **`SMC Prediction Engine` (`smc_prediction_js`)**، ۱۰ مدل Native رجیستری، `Calibrated Ensemble`، ۳ حالت رندر بدون OHLC جعلی، `Coordinated MTF`، `Compare Overlays`، `Historical Replay`، کش LRU، کراس‌هیر تعاملی و `ForecastLedger` محلی SHA-256) فعال است و رابط قدیمی Legacy در `v1.47.38` به‌طور دائمی پاک‌سازی شده است. فایل‌های `Chronos-2` (`host_subdomain/api/v1/chronos2_forecast.php`, `host_subdomain/scripts/chronos2_worker.py`, `docs/03-roadmap-and-issues/future/chronos2-manual-forecast.yml`) روی هاست اشتراکی به‌صورت `Shelved` حفظ شده‌اند تا پس از تهیه سرور مستقل Python بازبینی و متصل شوند. تب `Forecast` اندروید تا پایان پایدارسازی غیرفعال باقی می‌ماند.
 
 - [x] **Unified Browser-Native Forecast Studio روی وب (`v1.47.35–v1.47.41`):**
   - `[x]` اجرای ۱۰۰٪ در مرورگر روی کندل‌های بسته‌شده `tvdatafeed` بدون نیاز به `PHP exec()` یا Python، حذف دائمی Legacy UI، پیاده‌سازی `FORECAST-PKG1..3` + `SMCPredictionEngine` علّی + تعمیم کامل استاندارد **`Rev 2.3`** روی هر ۳ مدل ترجیحی (**`Causal Historical Analogs`، `Structural JS` و `SMC Prediction Engine`** با `Prefix-Invariance` دقیق `0.0000` روی `H_ref=60`، سازگاری چندتایم‌فریمی `Hybrid Two-Cluster MTF` با انطباق `0.0000` بین `H1×60` و `H4×15` و `BLOCK_RECONCILED` بین `M15↔H1` مطابق [`FORECAST_CONSISTENCY_AND_ANALOG_ANALYSIS_V1.md`](../02-architecture/FORECAST_CONSISTENCY_AND_ANALOG_ANALYSIS_V1.md))؛ پوشش تست پاریتی **۵۸/۵۸**.

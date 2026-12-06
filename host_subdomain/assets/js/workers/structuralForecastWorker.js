@@ -1,4 +1,4 @@
-import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.41';
+import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.42';
 
 self.onmessage = (event) => {
   const { requestId, params } = event.data || {};

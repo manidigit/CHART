@@ -12,17 +12,16 @@ register(
 );
 
 
-test('FORECAST-MIGRATION-UI-01: Unified Forecast Studio discloses shelved shared-hosting capabilities and removes Legacy switcher', async () => {
+test('FORECAST-MIGRATION-UI-01: Unified Forecast Studio omits shelved engines and the legacy switcher', async () => {
     const appSource = await readFile(new URL('../host_subdomain/assets/js/app.js', import.meta.url), 'utf8');
-    assert.match(appSource, /Legacy capabilities not yet migrated and verified in New/);
-    assert.match(appSource, /Chronos-2 · Not migrated/);
-    assert.match(appSource, /Python models · Not migrated/);
+    assert.doesNotMatch(appSource, /Legacy capabilities not yet migrated and verified in New/);
+    assert.doesNotMatch(appSource, /Chronos-2 · Not migrated/);
+    assert.doesNotMatch(appSource, /Python models · Not migrated/);
     assert.match(appSource, /renderBacktestPanel\(nativeEvaluation/);
     assert.match(appSource, /renderLedgerPanel\(Number\(activeTab\?\.decimals \|\| 2\), isFa\)/);
     assert.match(appSource, /usesNativeEvaluation\s*=\s*selected === 'structural' && isNativeModelSelected/);
     assert.match(appSource, /id: 'ensemble', name: 'Calibrated Ensemble \(V2\)'/);
-    // These are disclosure-only labels, not executable selection controls.
-    assert.match(appSource, /<span class="chip" aria-disabled="true"/);
+    assert.doesNotMatch(appSource, /<span class="chip" aria-disabled="true"/);
     assert.doesNotMatch(appSource, /Legacy · Forecast Studio/);
 });
 
@@ -136,7 +135,7 @@ test('ARCH-01: every browser module shares one canonical store.js module URL', a
         assert.ok(match, `Missing shared store import in ${file}`);
         versions.push(match[1]);
     }
-    assert.deepEqual([...new Set(versions)], ['1.47.41'], 'All UI, chart, forecast and service modules must share one store singleton');
+    assert.deepEqual([...new Set(versions)], ['1.47.42'], 'All UI, chart, forecast and service modules must share one store singleton');
 });
 
 test('ARCH-02: unified ES module cache-busting, global store singleton guard, overlay cleanup & focus-pull tab guard', async () => {
@@ -776,9 +775,8 @@ test('UI-PARITY & TIMEFRAME-SYNC: default by_symbol mode, RTL Settings, disabled
         state.settingsTab = 'watchlist';
         const settingsHtml = renderSettingsModal(mockI18n);
         assert.ok(settingsHtml.includes('dir="rtl"'));
-        const idxSym = settingsHtml.indexOf('data-mode="by_symbol"');
-        const idxSrc = settingsHtml.indexOf('data-mode="by_source"');
-        assert.ok(idxSym > -1 && idxSrc > -1 && idxSym < idxSrc, 'by_symbol mode must appear before by_source');
+        assert.match(settingsHtml, /settings-symbol-search-input/);
+        assert.doesNotMatch(settingsHtml, /data-mode="by_source"|select-provider-dropdown|settings-byok-form/);
     } finally {
         state.activeModal = prevModal;
         state.settingsTab = prevSettingsTab;
@@ -935,7 +933,7 @@ test('CATALOG-94: expanded 94-symbol catalog, TradingView-only active, no duplic
     assert.equal(state.symbols.length, 94);
     assert.equal(new Set(state.symbols.map((s) => s.symbolCode)).size, 94, 'state.symbols must not contain duplicates');
     const inWatchlistCount = state.symbols.filter((s) => s.inWatchlist).length;
-    assert.equal(inWatchlistCount, 22, 'Default watchlist must stay uncluttered with 22 symbols');
+    assert.equal(inWatchlistCount, 4, 'Default watchlist contains the four primary instruments');
 
     for (const symCode of [
         'AVGO', 'PLTR', 'BRK.B', 'TSM', 'ASML', 'SKHY', '2222.SR',
@@ -1186,14 +1184,14 @@ test('CHRONOS2-INTEGRATION: pinned amazon/chronos-2 revision, 21-quantile Close-
     const appJsSrc = fs.readFileSync(path.resolve('host_subdomain/assets/js/app.js'), 'utf8');
     const storeJsSrc = fs.readFileSync(path.resolve('host_subdomain/assets/js/core/store.js'), 'utf8');
     const apiServiceJsSrc = fs.readFileSync(path.resolve('host_subdomain/assets/js/services/apiService.js'), 'utf8');
-    assert.equal(indexHtmlSrc.includes('?v=1.47.41'), true);
+    assert.equal(indexHtmlSrc.includes('?v=1.47.42'), true);
     assert.equal(indexHtmlSrc.includes('?v=1.47.0'), false);
     assert.equal(indexHtmlSrc.includes('?v=1.46.1'), false);
     assert.equal(indexHtmlSrc.includes('?v=1.45.2'), false);
     assert.equal(appJsSrc.includes('?v=1.43.0'), false);
     assert.equal(appJsSrc.includes('?v=1.46.1'), false);
     assert.equal(appJsSrc.includes('?v=1.47.0'), false);
-    assert.equal(appJsSrc.includes('?v=1.47.41'), true);
+    assert.equal(appJsSrc.includes('?v=1.47.42'), true);
 
     // Verify Strictly On-Demand Architecture: No Cron dependency, No Queue files, No Auto-execution
     assert.equal(phpEndpointSrc.includes('enqueue_only'), false, 'Endpoint must not support enqueue_only');
@@ -1734,7 +1732,7 @@ test('FORECAST-NEW-STUDIO-01: New Native workspace restores Forecast Studio work
   assert.ok(app.includes("['models', isFa"));
   assert.ok(app.includes("['backtest', isFa"));
   assert.ok(app.includes("['ledger', isFa"));
-  assert.ok(app.includes('data-action="record-forecast-snapshot"'));
+  assert.doesNotMatch(app, /data-action="record-forecast-snapshot"/);
   assert.ok(app.includes('data-action="apply-native-forecast-to-chart"'));
   assert.ok(app.includes('data-action="set-forecast-render-mode"'));
   assert.ok(app.includes('data-action="set-forecast-coord-mode"'));
@@ -1780,7 +1778,7 @@ test('FORECAST-NEW-COMPARE-02: selected Native model carries successful peer tra
 
 test('FORECAST-NEW-COMPARE-03: main chart renderer module cache is invalidated with comparison overlay release', async () => {
   const app = await readFile(new URL('../host_subdomain/assets/js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /chartRenderer\.js\?v=1\.47\.41/);
+  assert.match(app, /chartRenderer\.js\?v=1\.47\.42/);
 });
 
 test('FORECAST-PHASE1-PARITY-01: adapter preserves AUTO OOS metadata, render mode, and validated Coordinated MTF points', async () => {
@@ -1881,9 +1879,9 @@ test('FORECAST-PHASE3-LEGACY-CLEANUP-01: Phase 3 removes Legacy Studio UI, chart
   assert.doesNotMatch(header, /toggle-legacy-forecast-chart/);
   assert.doesNotMatch(renderer, /legacyForecastPoints|hasValidLegacyForecast|Legacy Forecast Studio/);
   assert.doesNotMatch(app, /renderForecastStudioView|LEGACY_MIGRATED_UI_DISABLED|toggle-legacy-forecast-chart|apply-forecast-to-chart|set-forecast-engine|data-engine="legacy"/);
-  assert.match(app, /forecastView\.js\?v=1\.47\.41/);
-  assert.match(app, /headerView\.js\?v=1\.47\.41/);
-  assert.match(app, /chartRenderer\.js\?v=1\.47\.41/);
+  assert.match(app, /forecastView\.js\?v=1\.47\.42/);
+  assert.match(app, /headerView\.js\?v=1\.47\.42/);
+  assert.match(app, /chartRenderer\.js\?v=1\.47\.42/);
   assert.match(store, /forecastEngineMode:\s*'structural',\s*showFutureProjection:\s*false/);
 });
 
@@ -2628,7 +2626,7 @@ test('BUGFIX-V14741-UI-SYNC-TF-SMC: topbar pinning, full MariaDB hydration past 
   assert.match(css, /\.tv-topbar\s*\{[\s\S]*?overflow:\s*hidden;/, 'Topbar container must keep overflow:hidden so right actions stay pinned');
   assert.match(css, /\.tv-topbar-left\s*\{[\s\S]*?flex:\s*1\s+1\s+auto;[\s\S]*?min-width:\s*0;[\s\S]*?overflow-x:\s*auto;/, 'Topbar left must flex/scroll internally');
   assert.match(css, /\.tv-topbar-right\s*\{[\s\S]*?flex-shrink:\s*0;/, 'Topbar right controls must never shrink off-screen');
-  assert.match(html, /theme\.css\?v=1\.47\.41/, 'index.html must cache-bust theme.css to v1.47.41');
+  assert.match(html, /theme\.css\?v=1\.47\.42/, 'index.html must cache-bust theme.css to v1.47.42');
 
   // 2. Full MariaDB history hydration past the 250-bar localStorage mirror cap (STORAGE-QUOTA-01 preserved)
   assert.equal(typeof storeMod.markCandleKeyHydratedFromServer, 'function');
@@ -3845,7 +3843,7 @@ test('FORECAST-LEDGER-UX-BUGFIX-02: prevents cached batch collisions, duplicate 
   // 5. app.js preserves Structural JS & SMC previews across subtabs and removes duplicate topbar batch button
   assert.doesNotMatch(appSource, /const structuralPreview = !usesNativeEvaluation && nativeTab === 'overview'/);
   assert.match(appSource, /class="ci-fc-controls-drawer"/);
-  assert.match(appSource, /class="ci-fc-legacy-disclosure"/);
+  assert.doesNotMatch(appSource, /class="ci-fc-legacy-disclosure"/);
   assert.match(appSource, /requireMultiple:\s*true/);
 
   // Clean up
@@ -3901,8 +3899,7 @@ test('TOPBAR-DROPDOWNS-STRATEGY-01: top header uses TradingView-style Timeframe 
 
     const forecastIdx = lineHeader.indexOf('data-view="forecast"');
     const strategyIdx = lineHeader.indexOf('data-modal="strategy-lab"');
-    const perfIdx = lineHeader.indexOf('data-action="open-active-symbol-overview"');
-    assert.ok(forecastIdx > 0 && strategyIdx > forecastIdx && perfIdx > strategyIdx, 'Strategy button must appear directly after Forecast and before Performance in topbar nav');
+    assert.ok(forecastIdx > 0 && strategyIdx === -1);
 
     // Workspace navigation (Chart/Forecast/Strategy/Performance/Watchlist/Settings) must be docked inside .tv-topbar-right adjacent to utility buttons
     const rightPanelIdx = lineHeader.indexOf('class="tv-topbar-right"');
@@ -3919,7 +3916,7 @@ test('TOPBAR-DROPDOWNS-STRATEGY-01: top header uses TradingView-style Timeframe 
     state.activeTopDropdown = null;
     const forecastHeader = renderTopHeaderBar(sampleTab, mockI18n);
     assert.ok(forecastHeader.includes('data-dropdown="timeframe"'), 'Forecast view topbar must also use Timeframe dropdown');
-    assert.ok(forecastHeader.includes('data-modal="strategy-lab"'), 'Forecast view topbar must include Strategy nav button');
+    assert.doesNotMatch(forecastHeader, /data-modal="strategy-lab"/);
     const fcRightIdx = forecastHeader.indexOf('class="tv-topbar-right"');
     const fcNavIdx = forecastHeader.indexOf('class="tv-toolbar-group tv-top-nav-group"');
     const fcCsvIdx = forecastHeader.indexOf('data-action="export-candles-csv"');
@@ -3931,11 +3928,11 @@ test('TOPBAR-DROPDOWNS-STRATEGY-01: top header uses TradingView-style Timeframe 
     const leftRailHtml = renderLeftToolRail(sampleTab, mockI18n, null);
     assert.equal(leftRailHtml.includes('data-modal="strategy-lab"'), false, 'Strategy button must be removed from desktop left drawing tool rail');
     const mobileToolsHtml = renderMobileBottomSheet(sampleTab, 'tools', mockI18n);
-    assert.ok(mobileToolsHtml.includes('data-modal="strategy-lab"'), 'Mobile tools sheet keeps Strategy Lab shortcut');
+    assert.doesNotMatch(mobileToolsHtml, /data-modal="strategy-lab"/);
 
     assert.match(appSource, /action === 'toggle-top-dropdown'/);
     assert.match(appSource, /function positionActiveTopDropdown\(\)/);
-    assert.match(appSource, /renderStrategyLabModal\(activeTab, i18n\)/);
+    assert.doesNotMatch(appSource, /renderStrategyLabModal|open-strategy-from-forecast/);
     assert.doesNotMatch(appSource, /isForecastWorkspace \? '' : renderStrategyLabModal/);
     assert.match(cssSource, /\.tv-topbar-dropdown-menu\s*\{[\s\S]*?position:\s*fixed;/);
     assert.match(cssSource, /\.tv-open-tabs-strip\s*\{[\s\S]*?flex:\s*0\s+1\s+auto;[\s\S]*?max-width:\s*min\(680px,\s*100%\);/);
@@ -4921,7 +4918,7 @@ test('FORECAST-P0-DECISION-SIMPLE-RESEARCH-01: Phase P0 Data Readiness 5-state c
   const simpleHtml = renderOverviewPanel(mockFcForUi, { symbolCode: 'SPOTBRENT', timeframe: 'M15', candles: readyBars }, 2, true, 'independent', 'simple');
   assert.match(simpleHtml, /ci-fc-decision-card/, 'Simple mode must render top Decision Card');
   assert.match(simpleHtml, /ci-fc-simple-actions/, 'Simple mode must render 3-button action bar');
-  assert.match(simpleHtml, /data-action="open-strategy-from-forecast"\s+disabled/, 'Simple mode must disable Strategy button when allowStrategy is false');
+  assert.doesNotMatch(simpleHtml, /open-strategy-from-forecast/);
   assert.doesNotMatch(simpleHtml, /ci-fc-accordion/, 'Simple mode must NOT render Research diagnostic accordions');
   assert.doesNotMatch(simpleHtml, /ci-fc-research-banner/, 'Simple mode must NOT render Research disclaimer banner');
 
@@ -4945,12 +4942,12 @@ test('FORECAST-P1-PATH-QUALITY-MARKET-CONTEXT-01: Phase P1 Causal Market Context
     extractSeriesTurningPoints,
     computePullbackAndRangeMetrics,
     evaluatePathQualityVector,
-  } = await import('../host_subdomain/assets/js/forecast/marketContextEngine.js?v=1.47.41');
-  const { evaluateWalkForward } = await import('../host_subdomain/assets/js/forecast/walkForwardEvaluator.js?v=1.47.41');
-  const { defaultForecastRegistry } = await import('../host_subdomain/assets/js/forecast/modelRegistry.js?v=1.47.41');
-  const { ForecastEngine } = await import('../host_subdomain/assets/js/forecast/forecastEngine.js?v=1.47.41');
-  const { ForecastLedger } = await import('../host_subdomain/assets/js/forecast/forecastLedger.js?v=1.47.41');
-  const { renderBacktestPanel, renderLedgerPanel } = await import('../host_subdomain/assets/js/views/forecastView.js?v=1.47.41');
+  } = await import('../host_subdomain/assets/js/forecast/marketContextEngine.js?v=1.47.42');
+  const { evaluateWalkForward } = await import('../host_subdomain/assets/js/forecast/walkForwardEvaluator.js?v=1.47.42');
+  const { defaultForecastRegistry } = await import('../host_subdomain/assets/js/forecast/modelRegistry.js?v=1.47.42');
+  const { ForecastEngine } = await import('../host_subdomain/assets/js/forecast/forecastEngine.js?v=1.47.42');
+  const { ForecastLedger } = await import('../host_subdomain/assets/js/forecast/forecastLedger.js?v=1.47.42');
+  const { renderBacktestPanel, renderLedgerPanel } = await import('../host_subdomain/assets/js/views/forecastView.js?v=1.47.42');
 
   // 1. F-03 & F-04: Causal Swing confirmation lag (index + swingLen) & BOS/CHoCH replay causality
   const stepMs = 15 * 60 * 1000;

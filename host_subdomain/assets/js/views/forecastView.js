@@ -1,4 +1,4 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.41';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.42';
 import {
   RENDER_MODES,
   FORECAST_STATUS,
@@ -17,21 +17,21 @@ import {
   canonicalJson,
   sha256Hex,
   resolveCalendarSpec,
-} from '../forecast/forecastContract.js?v=1.47.41';
-import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.41';
-import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.41';
-import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.41';
-import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.41';
-import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.41';
+} from '../forecast/forecastContract.js?v=1.47.42';
+import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.42';
+import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.42';
+import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.42';
+import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.42';
+import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.42';
 import {
   evaluatePathQualityVector,
   extractTrajectoryBehavioralEvents,
   buildBehaviorScenarioContract,
-} from '../forecast/marketContextEngine.js?v=1.47.41';
-import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.41';
-import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.41';
+} from '../forecast/marketContextEngine.js?v=1.47.42';
+import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.42';
+import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.42';
 
-import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.41';
+import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.42';
 
 const MODEL_OVERLAY_COLORS = {
   structural_wave_js: '#8B5CF6',
@@ -1746,7 +1746,6 @@ export function renderDecisionCard(fc, activeTab, decimals, isFa, uxMode = 'simp
           <div class="ci-fc-decision-evidence ltr-num">
             ${evidenceChips.map((chip) => `<span class="ci-fc-family-tag">${escapeHtml(chip)}</span>`).join('')}
           </div>
-          <small>${isFa ? (ds.allowStrategy ? 'مجاز برای ارزیابی استراتژی' : 'ارزیابی استراتژی قفل است') : (ds.allowStrategy ? 'Eligible for Strategy' : 'Strategy Locked')}</small>
         </div>
       </div>
 
@@ -1820,10 +1819,6 @@ export function renderOverviewPanel(fc, activeTab, decimals, isFa, coordView, ux
       : (isFa ? 'میانه حاشیه‌ای گام‌به‌گام (Marginal Median)' : 'Step-by-step Marginal Median');
 
   if (mode === 'simple') {
-    const strategyDisabledAttr = ds.allowStrategy ? '' : 'disabled aria-disabled="true"';
-    const strategyBlockNote = !ds.allowStrategy
-      ? `<div class="ci-fc-strategy-block-note">${escapeHtml(isFa ? (ds.strategyBlockReasonTextFa || ds.strategyBlockReasonText) : (ds.strategyBlockReasonText || ds.strategyBlockReasonTextFa))}</div>`
-      : '';
     const simpleEvents = Array.isArray(fc.pathEvents) ? fc.pathEvents.slice(0, 3) : [];
     const bs = fc.behaviorScenarios;
     const simpleBehaviorHtml =
@@ -1875,11 +1870,7 @@ export function renderOverviewPanel(fc, activeTab, decimals, isFa, coordView, ux
           <button type="button" class="btn btn-sm" data-action="open-forecast-ledger-from-simple">
             ${isFa ? 'تاریخچه و ارزیابی (Ledger)' : 'History & Ledger'}
           </button>
-          <button type="button" class="btn btn-sm ${ds.allowStrategy ? 'btn-primary' : ''}" data-action="open-strategy-from-forecast" ${strategyDisabledAttr}>
-            ${isFa ? 'تولید سیگنال استراتژی؟' : 'Generate Strategy Signal?'}
-          </button>
         </div>
-        ${strategyBlockNote}
       </div>
     `;
   }

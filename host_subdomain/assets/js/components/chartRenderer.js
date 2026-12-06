@@ -1,7 +1,7 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.41';
-import { TechnicalIndicators } from '../algorithms/technicalIndicators.js?v=1.47.41';
-import { TechnicalAnalysisCore } from '../algorithms/technicalAnalysisCore.js?v=1.47.41';
-import { DrawingGeometry } from '../algorithms/drawingGeometry.js?v=1.47.41';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.42';
+import { TechnicalIndicators } from '../algorithms/technicalIndicators.js?v=1.47.42';
+import { TechnicalAnalysisCore } from '../algorithms/technicalAnalysisCore.js?v=1.47.42';
+import { DrawingGeometry } from '../algorithms/drawingGeometry.js?v=1.47.42';
 import {
   state,
   getInstrumentSpec,
@@ -12,7 +12,7 @@ import {
   isPinnedPreviousForecastMatchingTab,
   evaluateOnChartForecastProgress,
   resolveForecastOriginCandleIndex,
-} from '../core/store.js?v=1.47.41';
+} from '../core/store.js?v=1.47.42';
 
 export function computeRightWhitespaceSlots({
   visibleLength = 0,

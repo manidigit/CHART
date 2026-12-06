@@ -2,9 +2,9 @@ import {
   MINIMUM_REQUIRED_RR,
   enforceMinimumRequiredRR,
   calculateInstrumentPositionSizing,
-} from './riskRewardEngine.js?v=1.47.41';
-import { CLASSICAL_STRATEGY_REGISTRY } from './classicalGenerators.js?v=1.47.41';
-import { prepareTaCoreContext, generateStrategySignals } from './signalEngine.js?v=1.47.41';
+} from './riskRewardEngine.js?v=1.47.42';
+import { CLASSICAL_STRATEGY_REGISTRY } from './classicalGenerators.js?v=1.47.42';
+import { prepareTaCoreContext, generateStrategySignals } from './signalEngine.js?v=1.47.42';
 
 /**
  * Event-Driven Causal Backtest & Multi-Strategy Comparison Engine (`strategy-sim/2.0`)

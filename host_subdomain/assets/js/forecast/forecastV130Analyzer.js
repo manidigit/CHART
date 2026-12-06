@@ -6,13 +6,13 @@ import {
   SCENARIO_IDS,
   SCENARIO_STATUS,
   enforceMonotonicQuantiles,
-} from './forecastContract.js?v=1.47.41';
-import { extractForecastFeatures } from './featureExtractor.js?v=1.47.41';
-import { stepMillisecondsForTimeframe } from './calendarRegistry.js?v=1.47.41';
+} from './forecastContract.js?v=1.47.42';
+import { extractForecastFeatures } from './featureExtractor.js?v=1.47.42';
+import { stepMillisecondsForTimeframe } from './calendarRegistry.js?v=1.47.42';
 import {
   clamp,
   fitAndEvaluateScenarioLogit,
-} from './statisticalTests.js?v=1.47.41';
+} from './statisticalTests.js?v=1.47.42';
 
 function normalCdf(z) {
   const t = 1 / (1 + 0.2316419 * Math.abs(z));

@@ -32,6 +32,16 @@ Detailed engineering and operational material: docs/04-development/PROJECT_GUIDE
 
 ---
 
+
+## دامنه نسخه وب 1.47.42
+
+- TradingView تنها فید فعال کندل است. درخواست منابع قدیمی فقط آرشیو همان سری را می‌خواند. شناسه سری و تاریخچه ذخیره‌شده حفظ شده‌اند.
+- گردش وب روی کندل بسته‌شده، اجرای پیش‌بینی، ذخیره و مرور نتیجه تمرکز دارد. Strategy Lab و پنل خبر و داده بیرونی از وب کنار گذاشته شده‌اند.
+- واچ‌لیست حساب جدید با Brent، طلا، بیت‌کوین و S&P 500 در D1 آغاز می‌شود. حساب‌های قبلی انتخاب خود را از فضای کاری بازیابی می‌کنند.
+- CSV در تنظیمات نگهداری در دسترس است. پنل پیشرفته پیش‌بینی و ارزیابی خارج از نمونه برای پژوهش باقی می‌مانند.
+- توسعه Python و Chronos-2 بعد از تهیه سرور مستقل بررسی می‌شود. کد پژوهشی در Git نگهداری و از بسته انتشار وب کنار گذاشته شده است.
+- توسعه اندروید پس از تکمیل نسخه وب بازبینی می‌شود. بیلد APK به اجرای دستی محدود شده است.
+
 ## Overview
 
 **CHART Intelligence** is an independent platform for viewing, analyzing, and evaluating probabilistic multi-timeframe financial market charts (`M15`, `M30`, `H1`, `H4`, `D1`, `W1`). The project combines a native Android application (Kotlin / Jetpack Compose) with a modular web terminal (`https://chart.manico.es`), unified through a PHP REST API and MariaDB central core.
@@ -41,7 +51,7 @@ The engineering direction prioritizes explicit market-series identity, UTC candl
 > **Live Project Status (Verified `v1.47.41` — 2026-11-21 · Single Source of Truth for AI/Devs):**
 > - **Active Production Runtime (`host_subdomain/` → `https://chart.manico.es`):** Phases 1–3 Core + the **Unified Browser-Native JavaScript Forecast Studio** (12 panels: `AUTO (OOS Best)`, `Causal Historical Analogs`, `Structural JS`, `SMC Prediction Engine` (`smc_prediction_js`), 10 native registry models, `Calibrated Ensemble`, `Quantile Fan / Hybrid / Quantile Bars`, `Coordinated MTF`, `Compare Overlays`, `Historical Replay`, and local SHA-256 `Ledger`) are **LIVE and enabled** on Web. The old Legacy Forecast Studio UI was **permanently removed** in `v1.47.38`.
 > - **Owner-Validated Top Browser Models:** `Causal Historical Analogs`, `Structural JS`, and `SMC Prediction Engine` are the primary browser-native trajectories currently under active consistency & OOS evaluation (`FORECAST_CONSISTENCY_AND_ANALOG_ANALYSIS_V1.md`, `FCST-MODEL-QA-01`).
-> - **Shelved / Inactive (`Python` & `Chronos-2`):** Shared cPanel hosting blocks `PHP exec()` and Python/PyTorch execution. Files such as `host_subdomain/api/v1/chronos2_forecast.php`, `host_subdomain/scripts/chronos2_worker.py`, and `.github/workflows/chronos2-manual-forecast.yml` are **NOT executed by the live Web UI** and are preserved (`Shelved`) until a dedicated Python server is provisioned.
+> - **Shelved / Inactive (`Python` & `Chronos-2`):** Shared cPanel hosting blocks `PHP exec()` and Python/PyTorch execution. Files such as `host_subdomain/api/v1/chronos2_forecast.php`, `host_subdomain/scripts/chronos2_worker.py`, and `docs/03-roadmap-and-issues/future/chronos2-manual-forecast.yml` are **NOT executed by the live Web UI** and are preserved (`Shelved`) until a dedicated Python server is provisioned.
 > - **Android Client (`app/`):** Ships Phases 1–3 core (`79` symbols, `15/15` indicators, `18` drawing tools, `GapDetector`, historical import, encrypted backup); Android Forecast UI remains disabled pending cross-platform parity after Web/Python stabilization.
 > - See [`AGENTS.md`](docs/04-development/AGENTS.md), [`OPEN_ISSUES.md`](docs/03-roadmap-and-issues/OPEN_ISSUES.md), and [`CHANGELOG.md`](docs/04-development/CHANGELOG.md).
 

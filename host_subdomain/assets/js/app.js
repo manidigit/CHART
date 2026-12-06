@@ -1,4 +1,4 @@
-import { I18nManager } from './core/i18n.js?v=1.47.41';
+import { I18nManager } from './core/i18n.js?v=1.47.42';
 import {
   state,
   PROVIDER_METHODS_CATALOG,
@@ -9,7 +9,6 @@ import {
   saveOpenTabs,
   saveOpenTabsToStorage,
   saveActiveTabId,
-  saveLocalByokKeys,
   savePanelLayout,
   safeLocalStorageSet,
   escapeHtml,
@@ -45,7 +44,7 @@ import {
   invalidateTabStructuralForecastIfStale,
   reconcileTabStructuralForecastOnRender,
   isCandleKeyHydratedFromServer,
-} from './core/store.js?v=1.47.41';
+} from './core/store.js?v=1.47.42';
 import {
   syncServerAuthStatus,
   fetchSystemStatus,
@@ -64,57 +63,46 @@ import {
   logoutOwnerOnServer,
   syncSymbolNow,
   syncAllWatchlistSymbols,
-  fetchLiveQuote,
   fetchGapReport,
   exportEncryptedBackup,
   restoreEncryptedBackup,
-  fetchSymbolIntel,
   uploadHistoricalImport,
   fetchImportBatches,
-  clearChronos2TimerForTab,
   fetchAdminUsers,
   createAdminUser,
   updateAdminUser,
   revokeAdminUserSessions,
   deleteAdminUser,
-} from './services/apiService.js?v=1.47.41';
-import { requestStructuralForecastForTab } from './services/structuralForecastService.js?v=1.47.41';
-import { computeStructuralForecast } from './algorithms/structuralForecastEngine.js?v=1.47.41';
-import { PriceFormatter } from './algorithms/priceFormatter.js?v=1.47.41';
-import { GapDetector } from './algorithms/gapDetector.js?v=1.47.41';
-import { DrawingGeometry, PHASE2_DRAWING_TOOLS } from './algorithms/drawingGeometry.js?v=1.47.41';
-import { parseHistoricalBytes, buildManualCandle, isImageBytesOrFilename } from './algorithms/candleImport.js?v=1.47.41';
-import {
-  DEFAULT_STRATEGY_CONFIG,
-  CLASSICAL_STRATEGY_REGISTRY,
-  MINIMUM_REQUIRED_RR,
-  enforceMinimumRequiredRR,
-} from './algorithms/strategySimulator.js?v=1.47.41';
-import { renderCandlestickCanvas } from './components/chartRenderer.js?v=1.47.41';
-import { renderLoginScreen } from './views/loginView.js?v=1.47.41';
+} from './services/apiService.js?v=1.47.42';
+import { requestStructuralForecastForTab } from './services/structuralForecastService.js?v=1.47.42';
+import { computeStructuralForecast } from './algorithms/structuralForecastEngine.js?v=1.47.42';
+import { PriceFormatter } from './algorithms/priceFormatter.js?v=1.47.42';
+import { GapDetector } from './algorithms/gapDetector.js?v=1.47.42';
+import { DrawingGeometry, PHASE2_DRAWING_TOOLS } from './algorithms/drawingGeometry.js?v=1.47.42';
+import { parseHistoricalBytes, isImageBytesOrFilename } from './algorithms/candleImport.js?v=1.47.42';
+import { renderCandlestickCanvas } from './components/chartRenderer.js?v=1.47.42';
+import { renderLoginScreen } from './views/loginView.js?v=1.47.42';
 import {
   renderTopHeaderBar,
   renderBottomChartBar,
   renderIndicatorsModal,
-} from './views/headerView.js?v=1.47.41';
-import { renderObjectTreeModal } from './views/objectTreeView.js?v=1.47.41';
-import { renderStrategyLabModal, getCachedStrategySignalById } from './views/strategyLabView.js?v=1.47.41';
-import { renderLeftToolRail, renderMobileBottomSheet } from './views/toolRailView.js?v=1.47.41';
+} from './views/headerView.js?v=1.47.42';
+import { renderObjectTreeModal } from './views/objectTreeView.js?v=1.47.42';
+import { renderLeftToolRail, renderMobileBottomSheet } from './views/toolRailView.js?v=1.47.42';
 import {
   renderRightSplitPanel,
   renderSymbolOverviewModal,
   renderSymbolBadge,
-} from './views/watchlistView.js?v=1.47.41';
-import { renderSettingsModal } from './views/settingsView.js?v=1.47.41';
-import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.41';
-import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.41';
-import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.41';
-import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.41';
-import { defaultForecastLedger } from './forecast/forecastLedger.js?v=1.47.41';
-import { computeSmcPrediction } from './forecast/smcPredictionEngine.js?v=1.47.41';
+} from './views/watchlistView.js?v=1.47.42';
+import { renderSettingsModal } from './views/settingsView.js?v=1.47.42';
+import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.42';
+import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.42';
+import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.42';
+import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.42';
+import { defaultForecastLedger } from './forecast/forecastLedger.js?v=1.47.42';
+import { computeSmcPrediction } from './forecast/smcPredictionEngine.js?v=1.47.42';
 
 const i18n = new I18nManager();
-let countdownIntervalId = null;
 let forecastReplayPlaybackIntervalId = null;
 
 function stopForecastReplayPlayback() {
@@ -783,12 +771,6 @@ function renderOhlcvOverlay(activeTab) {
   pushPill(activeTab.showObv, pal.obv, 'OBV', 'toggle-obv');
   pushPill(activeTab.showCmf20, pal.cmf20, 'CMF 20', 'toggle-cmf20');
   pushPill(activeTab.showRoc12, pal.roc12, 'ROC 12', 'toggle-roc12');
-  if (activeTab.showStrategySignal && activeTab.activeStrategySignal && activeTab.activeStrategySignal.status === 'valid') {
-    const s = activeTab.activeStrategySignal;
-    const sCol = s.side === 'long' ? '#10B981' : '#EF4444';
-    const sLabel = `${s.side === 'long' ? '▲ LONG' : '▼ SHORT'} · 1:${Number(s.risk_reward?.net_rr || 0).toFixed(2)}R`;
-    pushPill(true, sCol, sLabel, 'strategy-sim-clear-chart-signal');
-  }
   if (activeTab.showStructuralForecast) {
     const fCol = pal.structuralForecastPath || '#8B5CF6';
     const isFa = i18n.getCurrentLanguage() === 'fa';
@@ -892,37 +874,6 @@ function renderOhlcvOverlay(activeTab) {
         <button type="button" class="tv-ind-pill-close" data-action="clear-pinned-forecasts" title="${escapeHtml(isFa ? 'پاک کردن پیش‌بینی‌های قبلی' : 'Clear previous forecasts')}">✕</button>
       </span>`
     );
-  }
-  if (activeTab.showChronosForecast) {
-    const cCol = pal.chronosQ50 || '#A855F7';
-    const isFa = i18n.getCurrentLanguage() === 'fa';
-    if (isChronosForecastMatchingTab(activeTab, activeTab.chronosForecast)) {
-      const hLen = activeTab.chronosForecast.forecast.length;
-      const bandTag = activeTab.showChronosBand !== false ? ' · Q25–Q75' : '';
-      pushPill(true, cCol, `Chronos-2 Q50 (+${hLen}${bandTag})`, 'toggle-chronos-forecast');
-    } else if (activeTab.chronosStatus === 'PROCESSING') {
-      pushPill(
-        true,
-        cCol,
-        isFa ? 'Chronos-2: در حال پردازش...' : 'Chronos-2: Running...',
-        'toggle-chronos-forecast'
-      );
-    } else if (activeTab.chronosStatus === 'ERROR') {
-      const rawErr = String(activeTab.chronosError || '').trim();
-      const shortErr = rawErr.length > 56 ? rawErr.slice(0, 53) + '...' : rawErr;
-      pushPill(
-        true,
-        '#EF5350',
-        shortErr
-          ? `Chronos-2 Error: ${shortErr}`
-          : isFa
-            ? 'Chronos-2: خطا در اجرای مدل'
-            : 'Chronos-2: Execution failed',
-        'toggle-chronos-forecast'
-      );
-    } else {
-      pushPill(true, cCol, 'Chronos-2 Q50', 'toggle-chronos-forecast');
-    }
   }
 
   const gapInfo =
@@ -1029,14 +980,7 @@ function renderAddSymbolModal() {
               </div>
               <div>
                 <label class="tv-input-label">${i18n.t('label_active_source')}</label>
-                <select class="input-field ltr-num" name="provider">
-                  <option value="tvdatafeed" selected>TradingView (tvdatafeed) — ✓ ${i18n.getCurrentLanguage() === 'fa' ? 'فعال' : 'Active'}</option>
-                  <option value="biquote" disabled>🔒 biquote Feed (${i18n.getCurrentLanguage() === 'fa' ? 'غیرفعال — توسعه آینده' : 'Disabled — Future Release'})</option>
-                  <option value="twelve_data" disabled>🔒 Twelve Data (${i18n.getCurrentLanguage() === 'fa' ? 'غیرفعال — توسعه آینده' : 'Disabled — Future Release'})</option>
-                  <option value="dukascopy" disabled>🔒 Dukascopy (${i18n.getCurrentLanguage() === 'fa' ? 'غیرفعال — توسعه آینده' : 'Disabled — Future Release'})</option>
-                  <option value="yahoo_finance" disabled>🔒 Yahoo Finance (${i18n.getCurrentLanguage() === 'fa' ? 'غیرفعال — توسعه آینده' : 'Disabled — Future Release'})</option>
-                  <option value="stooq" disabled>🔒 Stooq EOD (${i18n.getCurrentLanguage() === 'fa' ? 'غیرفعال — توسعه آینده' : 'Disabled — Future Release'})</option>
-                </select>
+                <span class="ltr-num">TradingView</span>
               </div>
               <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 4px; min-height: 36px;">
                 ${i18n.t('settings_custom_symbol_save')}
@@ -1087,6 +1031,7 @@ function renderSimpleForecast(activeTab, isFa, choices) {
   const session = recent?.symbol === activeTab?.symbolCode && recent?.timeframe === activeTab?.timeframe &&
     recent?.provider === (activeTab?.provider || 'tvdatafeed') ? recent : null;
   const selectedModel = state.chartPreferences.forecastSimpleModel || 'all';
+  const unit = { D1: label('روز معاملاتی','daily bars'), W1: label('هفته','weeks'), H4: label('کندل ۴ ساعته','4-hour bars') }[activeTab?.timeframe];
   const horizon = Number(state.chartPreferences.forecastSimpleHorizon || 15);
   return `
     <section class="ci-forecast-studio" data-forecast-simple>
@@ -1094,13 +1039,13 @@ function renderSimpleForecast(activeTab, isFa, choices) {
         <strong class="ltr-num">${escapeHtml(activeTab?.symbolCode || '')} · ${escapeHtml(activeTab?.timeframe || '')}</strong>
         <label style="display:grid;gap:4px">${label('مدل','Model')}
           <select data-action="set-simple-forecast-model" aria-label="${label('مدل','Model')}" ${forecastSessionStage ? 'disabled' : ''}>
-            <option value="all">${label('همهٔ مدل‌ها برای مقایسه','All models for comparison')}</option>
+            <option value="all">${label('مقایسه سه مدل','Compare three models')}</option>
             ${choices.map(({id,name}) => `<option value="${escapeHtml(id)}" ${id === selectedModel ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}
           </select>
         </label>
         <label style="display:grid;gap:4px">${label('چند کندل جلوتر؟','Candles ahead')}
           <select data-action="set-simple-forecast-horizon" ${forecastSessionStage ? 'disabled' : ''}>
-            ${[15,30,60].map((n) => `<option value="${n}" ${n === horizon ? 'selected' : ''}>${n}</option>`).join('')}
+            ${[15,30,60].map((n) => `<option value="${n}" ${n === horizon ? 'selected' : ''}>${n}${unit ? ` ${unit}` : ''}</option>`).join('')}
           </select>
         </label>
         <button type="button" class="btn btn-primary" data-action="run-save-forecast-session" ${!activeTab || forecastSessionStage || pendingForecastSession ? 'disabled' : ''}>${label('اجرا و ذخیره','Run & Save')}</button>
@@ -1433,13 +1378,6 @@ function renderForecastWorkspaceContent(activeTab) {
                 <button type="button" class="chip ${activeTab?.showForecastBand !== false ? 'active' : ''}" data-action="toggle-forecast-band">${activeTab?.showForecastBand !== false ? (isFa ? 'فعال' : 'On') : (isFa ? 'خاموش' : 'Off')}</button>
               </div>
             </div>
-            <details class="ci-fc-legacy-disclosure">
-              <summary>${isFa ? 'خارج از هاست اشتراکی (Chronos-2 / Python)' : 'Legacy capabilities not yet migrated and verified in New'}</summary>
-              <div class="chip-group" style="margin-top:6px;">
-                <span class="chip" aria-disabled="true" title="${isFa ? 'Chronos-2 فعلاً روی هاست اشتراکی کنار گذاشته شده است.' : 'Chronos-2 is shelved on shared hosting.'}">${isFa ? 'Chronos-2 · منتقل‌نشده' : 'Chronos-2 · Not migrated'}</span>
-                <span class="chip" aria-disabled="true" title="${isFa ? 'مدل‌های Python Worker روی هاست اشتراکی پشتیبانی نمی‌شوند.' : 'Python Worker models are unsupported on shared hosting.'}">${isFa ? 'مدل‌های Python · منتقل‌نشده' : 'Python models · Not migrated'}</span>
-              </div>
-            </details>
           </div>
         </details>
 
@@ -1468,9 +1406,6 @@ function renderForecastWorkspaceContent(activeTab) {
             ${pendingForecastSession && !forecastSessionStage ? `<button type="button" class="btn btn-sm" data-action="retry-save-forecast-session">${isFa ? 'تلاش دوباره برای ثبت' : 'Retry Save'}</button>` : ''}
             <span role="status" data-forecast-session-status>${escapeHtml(forecastSessionMessage)}</span>
             ${lastForecastSession?.token === localStorage.getItem('ci_session_token') ? `<details><summary>${isFa ? 'نتیجهٔ مدل‌ها' : 'Model results'}</summary><ul>${lastForecastSession.session.runs.map((run) => `<li>${escapeHtml(run.modelId)} · ${escapeHtml(run.status)}${run.reason ? ` · ${escapeHtml(run.reason)}` : ''}</li>`).join('')}</ul></details>` : ''}
-            <button type="button" class="btn btn-sm" data-action="record-forecast-snapshot">
-              ${isFa ? 'ثبت فقط مدل فعال' : 'Save Active Model Only'}
-            </button>
             <button type="button" class="btn btn-sm ${isPrimaryPlotted ? 'btn-primary' : ''}" data-action="${primaryChartAction}" ${isNativeModelSelected && (!Array.isArray(nativeEvaluation?.points) || nativeEvaluation.points.length === 0) && !smcDirectPreview ? 'disabled' : ''}>
               ${isPrimaryPlotted ? (isFa ? '✓ مدل انتخاب‌شده روی چارت فعال است' : '✓ Selected Model on Chart') : (isFa ? 'نمایش مدل انتخاب‌شده روی چارت' : 'Show Selected Model on Chart')}
             </button>
@@ -1570,7 +1505,6 @@ export function renderApp() {
         ${renderSettingsModal(i18n)}
         ${isForecastWorkspace ? '' : renderIndicatorsModal(activeTab, i18n)}
         ${isForecastWorkspace ? '' : renderObjectTreeModal(activeTab, i18n)}
-        ${renderStrategyLabModal(activeTab, i18n)}
         ${renderSymbolOverviewModal(i18n)}
         ${renderAddSymbolModal()}
         ${isForecastWorkspace ? '' : renderMobileBottomSheet(activeTab, state.mobileSheet, i18n)}
@@ -2410,7 +2344,7 @@ function bindAuthForms() {
         state.authErrorKey = '';
         await downloadWorkspaceSync();
         ensureInitialTabs();
-        await syncAllWatchlistSymbols(renderApp);
+        await refreshActiveChart(renderApp);
       }
       renderApp();
     });
@@ -2522,25 +2456,6 @@ function bindSettingsForms() {
     });
   }
 
-  const byokForm = document.getElementById('settings-byok-form');
-  if (byokForm) {
-    byokForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const tdEl = document.getElementById('byok-twelve-data');
-      const stqEl = document.getElementById('byok-stooq');
-      const avEl = document.getElementById('byok-alphavantage');
-      const fhEl = document.getElementById('byok-finnhub');
-      saveLocalByokKeys({
-        twelveDataApiKey: tdEl ? String(tdEl.value || '').trim() : '',
-        stooqApiKey: stqEl ? String(stqEl.value || '').trim() : '',
-        alphaVantageApiKey: avEl ? String(avEl.value || '').trim() : '',
-        finnhubApiKey: fhEl ? String(fhEl.value || '').trim() : '',
-      });
-      state.statusBannerKey = 'settings_byok_saved';
-      showFloatingToast(i18n.t('settings_byok_saved'));
-      renderApp();
-    });
-  }
 
   const backupExportForm = document.getElementById('backup-export-form');
   if (backupExportForm) {
@@ -2648,12 +2563,17 @@ function bindSettingsForms() {
     historicalImportForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const symCode = String(document.getElementById('historical-import-symbol')?.value || 'SPOTBRENT').toUpperCase();
-      const provider = String(document.getElementById('historical-import-provider')?.value || 'local_csv').toLowerCase();
+      const provider = 'local_csv';
       const tf = String(document.getElementById('historical-import-tf')?.value || 'D1').toUpperCase();
       const qualityStatus = String(document.getElementById('historical-import-quality')?.value || 'OFFICIAL').toUpperCase();
       const fileEl = document.getElementById('historical-import-file');
       const file = fileEl && fileEl.files ? fileEl.files[0] : null;
       if (!file) return;
+      if (!/\.csv$/i.test(file.name)) {
+        state.importStatusMessage = i18n.t('maintenance_csv_help');
+        renderApp();
+        return;
+      }
 
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (isImageBytesOrFilename(bytes, file.name, file.type || '')) {
@@ -2701,53 +2621,6 @@ function bindSettingsForms() {
     });
   }
 
-  const manualOhlcForm = document.getElementById('manual-ohlc-form');
-  if (manualOhlcForm) {
-    manualOhlcForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const symCode = String(document.getElementById('historical-import-symbol')?.value || 'SPOTBRENT').toUpperCase();
-      const provider = String(document.getElementById('historical-import-provider')?.value || 'local_csv').toLowerCase();
-      const tf = String(document.getElementById('historical-import-tf')?.value || 'D1').toUpperCase();
-      const qualityStatus = String(document.getElementById('historical-import-quality')?.value || 'CORRECTED').toUpperCase();
-      const dateTimeInput = String(document.getElementById('manual-ohlc-datetime')?.value || '').trim();
-      const open = document.getElementById('manual-ohlc-open')?.value;
-      const high = document.getElementById('manual-ohlc-high')?.value;
-      const low = document.getElementById('manual-ohlc-low')?.value;
-      const close = document.getElementById('manual-ohlc-close')?.value;
-      const volume = document.getElementById('manual-ohlc-volume')?.value || 0;
-
-      const candle = buildManualCandle({ dateTimeInput, open, high, low, close, volume, timeframe: tf });
-      if (!candle) {
-        state.importStatusMessage = 'Invalid manual OHLC values or UTC timestamp.';
-        showFloatingToast(state.importStatusMessage);
-        renderApp();
-        return;
-      }
-
-      applyImportedBarsLocally(symCode, provider, tf, [candle]);
-
-      const res = await uploadHistoricalImport({
-        action: 'manual',
-        symbol: symCode,
-        provider,
-        timeframe: tf,
-        qualityStatus,
-        fileName: 'manual_ohlc_entry',
-        manualCandles: [candle],
-      });
-
-      if (res && res.ok && res.data) {
-        const batch = res.data.batch || {};
-        state.importStatusMessage = `Saved manual ${symCode} (${tf}) bar at ${candle.open_time_utc_iso} — +${batch.rows_inserted ?? 1} / ~${batch.rows_corrected ?? 0} corr.`;
-        await fetchImportBatches();
-      } else {
-        state.importStatusMessage = `Saved manual bar locally (${candle.open_time_utc_iso}); server note: ${(res && (res.error || res.errorCode)) || 'offline'}`;
-      }
-      showFloatingToast(state.importStatusMessage);
-      renderApp();
-      redrawActiveCanvas();
-    });
-  }
 
   const addSymForm = document.getElementById('add-symbol-form');
   if (addSymForm) {
@@ -2762,14 +2635,14 @@ function bindSettingsForms() {
         return;
       }
       if (!state.symbols.some((s) => s.symbolCode === code)) {
-        const initTf = 'M15';
+        const initTf = 'D1';
         state.symbols.push({
           symbolCode: code,
           customTitle: title || code,
           decimals: 2,
           inWatchlist: true,
           activeProvider: provider,
-          allowedProviders: ['tvdatafeed', 'biquote', 'twelve_data', 'dukascopy', 'yahoo_finance', 'stooq'],
+          allowedProviders: ['tvdatafeed'],
           timeframe: initTf,
           lastClose: 0,
           lastCandleUtc: '',
@@ -2884,10 +2757,10 @@ document.addEventListener('click', async (e) => {
     state.settingsTab = el.getAttribute('data-tab') || 'sources';
     state.statusBannerKey = '';
     renderApp();
-    if (state.settingsTab === 'sync') {
-      Promise.all([fetchSystemStatus(), fetchImportBatches()]).then(() => renderApp()).catch(() => {});
-    } else if (state.settingsTab === 'account' && (state.userRole === 'owner' || state.userRole === 'admin')) {
-      fetchAdminUsers().then(() => renderApp()).catch(() => {});
+    if (state.settingsTab === 'sources') {
+      const tasks = [fetchSystemStatus(), fetchImportBatches()];
+      if (state.userRole === 'owner' || state.userRole === 'admin') tasks.push(fetchAdminUsers());
+      Promise.allSettled(tasks).then(() => renderApp());
     }
   } else if (action === 'refresh-import-batches') {
     await fetchImportBatches();
@@ -2965,21 +2838,10 @@ document.addEventListener('click', async (e) => {
     const code = el.getAttribute('data-symbol');
     state.symbolOverviewCode = code;
     renderApp();
-    if (code) {
-      fetchSymbolIntel(code).then(() => renderApp()).catch(() => {});
-    }
   } else if (action === 'open-active-symbol-overview') {
     const code = activeTab ? activeTab.symbolCode : 'SPOTBRENT';
     state.symbolOverviewCode = code;
     renderApp();
-    fetchSymbolIntel(code).then(() => renderApp()).catch(() => {});
-  } else if (action === 'refresh-symbol-intel') {
-    const code = el.getAttribute('data-symbol') || state.symbolOverviewCode;
-    if (code) {
-      showFloatingToast('Refreshing live external intel...');
-      await fetchSymbolIntel(code, true);
-      renderApp();
-    }
   } else if (action === 'audit-active-gap') {
     const targetTab = activeTab || state.openTabs[0];
     if (targetTab) {
@@ -3919,22 +3781,6 @@ document.addEventListener('click', async (e) => {
     state.forecastStudioTab = 'ledger';
     savePreferences();
     renderApp();
-  } else if (action === 'open-strategy-from-forecast') {
-    const ds = state._lastForecastResult?.decisionSummary || null;
-    if (ds && ds.allowStrategy === true) {
-      state.strategySimConfig = {
-        ...(state.strategySimConfig || DEFAULT_STRATEGY_CONFIG),
-        activeLabTab: 'overview',
-      };
-      state.activeModal = 'strategy-lab';
-      renderApp();
-    } else {
-      showFloatingToast(
-        isFa
-          ? (ds?.strategyBlockReasonTextFa || 'تولید سیگنال از پیش‌بینی فقط در وضعیت معتبر (VALID) با لبه آماری اثبات‌شده مجاز است.')
-          : (ds?.strategyBlockReasonText || 'Strategy generation requires VALID Forecast status with proven OOS edge.')
-      );
-    }
   } else if (action === 'set-forecast-subtab') {
     state.forecastStudioTab = String(el.getAttribute('data-tab') || 'overview');
     renderApp();
@@ -4201,19 +4047,6 @@ document.addEventListener('click', async (e) => {
         redrawActiveCanvas();
       });
     }
-  } else if (
-    (action === 'toggle-chronos-forecast' || action === 'toggle-chronos-band' || action === 'set-chronos-horizon') &&
-    activeTab
-  ) {
-    clearChronos2TimerForTab(activeTab.tabId || `${activeTab.symbolCode}_${activeTab.timeframe}`);
-    clearTabChronosForecast(activeTab);
-    activeTab.showChronosForecast = false;
-    showFloatingToast(
-      i18n.getCurrentLanguage() === 'fa'
-        ? 'موتور Chronos-2 روی هاست اشتراکی غیرفعال است؛ از موتور Forecast بومی مرورگر استفاده کنید.'
-        : 'Chronos-2 is inactive on shared hosting; please use the Native Browser Forecast.'
-    );
-    renderApp();
   } else if (action === 'apply-native-forecast-to-chart' && activeTab) {
     if (activeTab.showStructuralForecast && activeTab.structuralForecast?.engine?.engine_id === 'native_model_adapter') {
       activeTab.showStructuralForecast = false; clearTabStructuralForecast(activeTab, { clearPinned: true }); saveOpenTabsToStorage(); renderApp(); redrawActiveCanvas(); return;
@@ -4421,64 +4254,6 @@ document.addEventListener('click', async (e) => {
     activeTab.pendingTrendPoint = null;
     activeTab.pendingAnchors = [];
     saveDrawings(activeTab.chartId || `${activeTab.symbolCode}_${activeTab.timeframe}`, activeTab.drawings);
-    renderApp();
-  } else if (action === 'strategy-lab-set-tab') {
-    const tabKey = el.getAttribute('data-tab') || 'overview';
-    state.strategySimConfig = { ...(state.strategySimConfig || DEFAULT_STRATEGY_CONFIG), activeLabTab: tabKey };
-    renderApp();
-  } else if (action === 'strategy-sim-set-field') {
-    const field = el.getAttribute('data-field');
-    const val = el.getAttribute('data-value');
-    const openTab = el.getAttribute('data-open-tab');
-    if (field && val !== null) {
-      const nextCfg = { ...(state.strategySimConfig || DEFAULT_STRATEGY_CONFIG), [field]: val };
-      if (openTab) nextCfg.activeLabTab = openTab;
-      state.strategySimConfig = nextCfg;
-      renderApp();
-    }
-  } else if (action === 'strategy-sim-plot-signal' && activeTab) {
-    const sigId = el.getAttribute('data-signal-id') || '';
-    const sig = getCachedStrategySignalById(sigId);
-    if (sig && sig.status === 'valid' && Number(sig.risk_reward?.net_rr || 0) >= MINIMUM_REQUIRED_RR) {
-      activeTab.showStrategySignal = true;
-      activeTab.activeStrategySignal = sig;
-      state.activeWorkspaceView = 'chart';
-      state.activeModal = null;
-      showFloatingToast(
-        i18n.getCurrentLanguage() === 'fa'
-          ? `سیگنال معتبر (${sig.side.toUpperCase()} · Net R:R 1:${Number(sig.risk_reward.net_rr).toFixed(2)}) روی چارت نمایش داده شد.`
-          : `Validated signal (${sig.side.toUpperCase()} · Net R:R 1:${Number(sig.risk_reward.net_rr).toFixed(2)}) plotted on chart.`
-      );
-      renderApp();
-    }
-  } else if (action === 'strategy-sim-clear-chart-signal' && activeTab) {
-    activeTab.showStrategySignal = false;
-    activeTab.activeStrategySignal = null;
-    renderApp();
-  } else if (action === 'strategy-sim-reset') {
-    state.strategySimConfig = {
-      ...DEFAULT_STRATEGY_CONFIG,
-      engineMode: 'CLASSICAL',
-      activeLabTab: 'overview',
-      strategyId: 'trend_pullback_v1',
-      minRequiredRR: MINIMUM_REQUIRED_RR,
-      maxHoldBars: 64,
-      duplicateCooldownBars: 4,
-      enabledStrategies: {
-        trend_pullback_v1: true,
-        rsi_reversion_v1: true,
-        breakout_v1: true,
-        sma_crossover_v1: true,
-        rsi_dip_v1: true,
-      },
-      paramsByStrategy: {
-        trend_pullback_v1: { pullbackLookback: 6, atrStopBuffer: 0.5, requirePriorBarBreak: true },
-        rsi_reversion_v1: { variant: 'RSI14', rsiThreshold: 30, connorsRsi2Threshold: 10, atrStopBuffer: 0.6 },
-        breakout_v1: { breakoutPeriod: 20, useVolumeFilter: false, useAtrTrendFilter: true, atrStopBuffer: 0.5 },
-        sma_crossover_v1: { smaPair: '20_50', requireCloseAlignment: true, useTrendStrengthFilter: true, atrStopBuffer: 0.6 },
-        rsi_dip_v1: { rsiThreshold: 35, atrStopBuffer: 0.6 },
-      },
-    };
     renderApp();
   } else if (action === 'admin-refresh-users') {
     renderApp();
@@ -4728,7 +4503,7 @@ document.addEventListener('click', async (e) => {
             decimals: item.decimals || (code === 'EURUSD' ? 4 : code === 'SPOTBRENT' || code === 'XAGUSD' ? 3 : 2),
             inWatchlist: true,
             activeProvider: prov,
-            allowedProviders: ['tvdatafeed', 'biquote', 'twelve_data', 'dukascopy', 'yahoo_finance', 'stooq', 'eia_brent_spot'],
+            allowedProviders: ['tvdatafeed'],
             timeframe: 'M15',
             storedCandleCount: 0,
             lastSyncMode: 'DB_CACHE_HIT',
@@ -4880,95 +4655,6 @@ document.addEventListener('change', async (e) => {
       defaultForecastRegistry.setWeight(modelId, weight);
       state.chartPreferences.forecastPluginConfig = defaultForecastRegistry.serializeConfig();
       savePreferences();
-    }
-    return;
-  }
-  if (action === 'strategy-sim-select-preset') {
-    const chosen = String(el.value || '');
-    const isClassical = CLASSICAL_STRATEGY_REGISTRY.some((s) => s.id === chosen);
-    state.strategySimConfig = {
-      ...(state.strategySimConfig || DEFAULT_STRATEGY_CONFIG),
-      ...(isClassical ? { strategyId: chosen } : { presetId: chosen || DEFAULT_STRATEGY_CONFIG.presetId }),
-    };
-    renderApp();
-    return;
-  }
-  if (action === 'strategy-sim-toggle-enabled') {
-    const stratId = el.getAttribute('data-strategy');
-    if (stratId) {
-      const curCfg = state.strategySimConfig || {};
-      state.strategySimConfig = {
-        ...curCfg,
-        enabledStrategies: {
-          ...(curCfg.enabledStrategies || {}),
-          [stratId]: Boolean(el.checked),
-        },
-      };
-      renderApp();
-    }
-    return;
-  }
-  if (action === 'strategy-sim-set-param') {
-    const stratId = el.getAttribute('data-strategy');
-    const paramKey = el.getAttribute('data-param');
-    const valueType = el.getAttribute('data-type') || 'number';
-    if (stratId && paramKey) {
-      const parsed = valueType === 'string' ? String(el.value || '') : Number(el.value);
-      if (valueType === 'string' || Number.isFinite(parsed)) {
-        const curCfg = state.strategySimConfig || {};
-        const curParamsMap = curCfg.paramsByStrategy || {};
-        state.strategySimConfig = {
-          ...curCfg,
-          paramsByStrategy: {
-            ...curParamsMap,
-            [stratId]: {
-              ...(curParamsMap[stratId] || {}),
-              [paramKey]: parsed,
-            },
-          },
-        };
-        renderApp();
-      }
-    }
-    return;
-  }
-  if (action === 'strategy-sim-toggle-param') {
-    const stratId = el.getAttribute('data-strategy');
-    const paramKey = el.getAttribute('data-param');
-    if (stratId && paramKey) {
-      const curCfg = state.strategySimConfig || {};
-      const curParamsMap = curCfg.paramsByStrategy || {};
-      state.strategySimConfig = {
-        ...curCfg,
-        paramsByStrategy: {
-          ...curParamsMap,
-          [stratId]: {
-            ...(curParamsMap[stratId] || {}),
-            [paramKey]: Boolean(el.checked),
-          },
-        },
-      };
-      renderApp();
-    }
-    return;
-  }
-  if (action === 'strategy-sim-input') {
-    const field = el.getAttribute('data-field');
-    let numVal = Number(el.value);
-    if (field && Number.isFinite(numVal)) {
-      if (field === 'minRequiredRR' && numVal < MINIMUM_REQUIRED_RR) {
-        numVal = enforceMinimumRequiredRR(numVal);
-        showFloatingToast(
-          i18n.getCurrentLanguage() === 'fa'
-            ? 'قانون غیرقابل‌مذاکره: حداقل نسبت Net R:R نمی‌تواند کمتر از 1:2.0 باشد.'
-            : 'Hard Gate: Minimum Net R:R cannot be reduced below 1:2.0.'
-        );
-      }
-      state.strategySimConfig = {
-        ...(state.strategySimConfig || DEFAULT_STRATEGY_CONFIG),
-        [field]: numVal,
-      };
-      renderApp();
     }
     return;
   }
@@ -5310,12 +4996,6 @@ async function handleChartSnapshot() {
           color: pal.structuralForecastPath || '#8B5CF6',
         });
       }
-      if (activeTab.showChronosForecast) {
-        activePills.push({
-          label: `Chronos-2 Q50 (+${activeTab.chronosHorizonBars || 30})`,
-          color: pal.chronosQ50 || '#A855F7',
-        });
-      }
 
       if (activePills.length > 0) {
         let pillX = 16 * dpr;
@@ -5459,7 +5139,7 @@ let lastFocusWorkspacePullMs = 0;
 
 async function pullWorkspaceOnFocusIfNeeded() {
   if (!state.isAuthenticated || state.isWorkspaceSyncing) return;
-  if (state.activeModal === 'indicators' || state.activeModal === 'object-tree' || state.activeModal === 'strategy-lab' || isFocusPullSuspended()) return;
+  if (state.activeModal === 'indicators' || state.activeModal === 'object-tree' || isFocusPullSuspended()) return;
   const nowMs = Date.now();
   if (nowMs - lastFocusWorkspacePullMs < 4000) return;
   lastFocusWorkspacePullMs = nowMs;
@@ -5495,6 +5175,11 @@ window.addEventListener('beforeunload', () => {
     // Ignore unload errors
   }
 });
+
+async function refreshActiveChart(render) {
+  const tab = getActiveTab();
+  if (tab) await syncSymbolNow(tab.symbolCode, tab.timeframe, render);
+}
 
 async function bootstrap() {
   try {
@@ -5559,57 +5244,13 @@ async function bootstrap() {
   };
 
   if (state.isAuthenticated) {
-    syncAllWatchlistSymbols(requestBackgroundRender).catch(() => {});
+    refreshActiveChart(requestBackgroundRender).catch(() => {});
   }
-
-  if (!countdownIntervalId) {
-    countdownIntervalId = setInterval(() => {
-      if (state.isAuthenticated) {
-        const clockEl = document.getElementById('tv-live-utc-clock');
-        if (clockEl) {
-          clockEl.textContent = PriceFormatter.formatLiveClock(state.chartPreferences.timezoneMode);
-        }
-        redrawActiveCanvas();
-
-        const tab = getActiveTab();
-        if (tab && !state.isSyncing && PriceFormatter.isMarketOpen(Date.now(), tab.symbolCode)) {
-          const nowMs = Date.now();
-          const sym = state.symbols.find((s) => s.symbolCode === tab.symbolCode);
-          const lastAuto = Number(tab._lastAutoSyncMs || 0);
-          const lastFetch = Number((sym && sym.lastSuccessfulFetchMs) || 0);
-          const snapOpen = PriceFormatter.snapToSessionOpenUtcMs
-            ? PriceFormatter.snapToSessionOpenUtcMs(nowMs, tab.timeframe || 'M15', tab.symbolCode)
-            : PriceFormatter.snapToOpenUtcMs(nowMs, tab.timeframe || 'M15');
-          const elapsedInBar = nowMs - snapOpen;
-          const isIntraday = ['M15', 'M30', 'H1', 'H4'].includes(String(tab.timeframe || 'M15').toUpperCase());
-          const nearBarClose = elapsedInBar >= 1500 && elapsedInBar <= 12000 && nowMs - lastAuto >= 15000;
-          const periodicRefresh = isIntraday && nowMs - Math.max(lastAuto, lastFetch) >= 60000;
-          if (nearBarClose || periodicRefresh) {
-            tab._lastAutoSyncMs = nowMs;
-            syncSymbolNow(tab.symbolCode, tab.timeframe, requestBackgroundRender, false, true)
-              .then(() => requestBackgroundRender())
-              .catch(() => {});
-          }
-
-          // ENG-02: Non-intrusive 15s read-only forming quote tick polling
-          const lastQuotePoll = Number(tab._lastQuotePollMs || 0);
-          if (nowMs - lastQuotePoll >= 15000 && (tab.candles || []).length > 0) {
-            tab._lastQuotePollMs = nowMs;
-            fetchLiveQuote(tab.symbolCode, tab.provider, tab.timeframe)
-              .then((q) => {
-                if (q && Number.isFinite(Number(q.price))) {
-                  tab.liveQuotePrice = Number(q.price);
-                  tab.liveQuoteMode = q.mode || 'LIVE_TICK';
-                  tab.formingBar = q.forming_bar || null;
-                  redrawActiveCanvas();
-                }
-              })
-              .catch(() => {});
-          }
-        }
-      }
-    }, 1000);
-  }
+  window.addEventListener('focus', () => {
+    if (state.isAuthenticated && !state.isSyncing) {
+      refreshActiveChart(requestBackgroundRender).catch(() => {});
+    }
+  });
 }
 
 bootstrap().catch((err) => {

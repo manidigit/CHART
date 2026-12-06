@@ -1,5 +1,7 @@
 # CHART — Chronos-2 Manual Forecast Workflow
 
+> توسعه آینده. Workflow در `docs/03-roadmap-and-issues/future/chronos2-manual-forecast.yml` بایگانی شده و در GitHub Actions فعال نیست.
+
 Version: 1.0.0  
 Date: 2026-11-17  
 Status: Implemented on a review branch; first live FTP/model run still required.
