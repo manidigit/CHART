@@ -1,9 +1,7 @@
 import {
   state,
-  PROVIDER_METHODS_CATALOG,
   getCachedOrAggregatedCandles,
   escapeHtml,
-  getLocalByokKeys,
   getInstrumentSpec,
   normalizeHexForWeb,
 } from '../core/store.js?v=1.47.43';
@@ -42,16 +40,12 @@ export function renderSettingsModal(i18n) {
             ? 'chart'
             : 'account';
 
-  const explorerMode = state.sourceExplorerMode || 'by_symbol';
-  const activeMethodId = 'tvdatafeed';
-  const activeMethod =
-    PROVIDER_METHODS_CATALOG.find((m) => m.providerId === activeMethodId) || PROVIDER_METHODS_CATALOG[0];
   const searchQuery = String(state.symbolExplorerSearchQuery || '').trim().toUpperCase();
 
   const marketCat = state.settingsSourceCategory || 'ALL';
   const cleanCatLabel = (key, fallback) =>
     String(i18n.t(key) || fallback).replace(/\s*\([^)]*\)\s*/g, '').trim();
-  const catScopeList = explorerMode === 'by_source' ? activeMethod.symbols : state.symbols;
+  const catScopeList = state.symbols;
   const marketCategories = [
     { key: 'ALL', label: cleanCatLabel('watchlist_cat_all', 'All') },
     { key: 'METALS', label: cleanCatLabel('watchlist_cat_metals', 'Metals') },
@@ -79,124 +73,6 @@ export function renderSettingsModal(i18n) {
     .join('');
 
   // Mode 1: Filter by Collection Method (Source -> Symbols filtered by Market Category)
-  const providerOptionsHtml = PROVIDER_METHODS_CATALOG.map((m) => {
-    const isEnabled = m.providerId === 'tvdatafeed';
-    const isSel = isEnabled;
-    const catCount =
-      marketCat === 'ALL'
-        ? m.symbols.length
-        : m.symbols.filter((s) => (s.category || getSymbolCategoryKey(s.symbolCode)) === marketCat).length;
-    return `
-      <option value="${m.providerId}" ${isSel ? 'selected' : ''} ${!isEnabled ? 'disabled' : ''}>
-        ${isEnabled ? '✓ ' : '🔒 '}${m.badgeLabel} (${catCount})${!isEnabled ? (isFa ? ' — غیرفعال (توسعه آینده)' : ' — Disabled (Future Release)') : ''}
-      </option>
-    `;
-  }).join('');
-
-  const filteredMethodSymbols = activeMethod.symbols.filter(
-    (item) => marketCat === 'ALL' || (item.category || getSymbolCategoryKey(item.symbolCode)) === marketCat
-  );
-
-  const methodSpecCardHtml = `
-    <details class="tv-accordion">
-      <summary>
-        <span>${isFa ? activeMethod.titleFa : activeMethod.titleEn} <span class="ltr-num" style="color: var(--primary); font-size: 11px; margin-inline-start: 6px;">${activeMethod.providerId}</span></span>
-      </summary>
-      <div class="tv-accordion-body" style="padding-top: 8px;">
-        <div class="row-between" style="font-size: 11px; margin-bottom: 6px; color: var(--text-muted); flex-wrap: wrap; gap: 6px;">
-          <span class="ltr-num">${activeMethod.methodType}</span>
-          <span class="ltr-num">TF: <strong>${activeMethod.supportedTimeframes.join(' · ')}</strong></span>
-        </div>
-        <div style="font-size: 11.5px; color: var(--text); line-height: 1.5; margin-bottom: 6px;">
-          ${isFa ? activeMethod.formulaFa : activeMethod.formulaEn}
-        </div>
-        <div class="ltr-num" style="font-size: 10px; color: var(--text-muted); overflow-wrap: anywhere;">
-          DB Key: <code>${activeMethod.storageKeyRule}</code>
-        </div>
-      </div>
-    </details>
-  `;
-
-  const sourceSymbolsRowsHtml =
-    tab !== 'watchlist'
-      ? ''
-      : filteredMethodSymbols.length === 0
-        ? `<div style="padding: 12px; font-size: 12px; color: var(--text-muted); text-align: center;">${isFa ? 'هیچ نمادی از این بازار در منبع انتخاب‌شده وجود ندارد.' : 'No symbols from this market category are available in this provider.'}</div>`
-        : filteredMethodSymbols
-            .map((item) => {
-              const existingSym = state.symbols.find((s) => s.symbolCode === item.symbolCode);
-              const tf = activeMethod.providerId === 'eia_brent_spot' ? 'D1' : (existingSym ? existingSym.timeframe : 'M15');
-              const directCacheKey = `${item.symbolCode}_${activeMethod.providerId}_${tf}`;
-              const directCached = state.candleCache && state.candleCache[directCacheKey];
-              const barCount =
-                existingSym && existingSym.activeProvider === activeMethod.providerId && existingSym.candles?.length
-                  ? existingSym.candles.length
-                  : Array.isArray(directCached)
-                    ? directCached.length
-                    : 0;
-              const isInWatchlistWithThisSource =
-                Boolean(existingSym && existingSym.inWatchlist && existingSym.activeProvider === activeMethod.providerId);
-              const isInWatchlistOtherSource =
-                Boolean(existingSym && existingSym.inWatchlist && existingSym.activeProvider !== activeMethod.providerId);
-              const spec = getInstrumentSpec(item.symbolCode, activeMethod.providerId);
-              const safeCode = escapeHtml(item.symbolCode);
-              const safeItemTitle = escapeHtml(isFa ? item.titleFa : item.titleEn);
-
-              return `
-            <div class="tv-settings-symbol-row" style="padding: 8px 10px; margin-bottom: 6px;">
-              <div class="tv-settings-symbol-left">
-                ${renderSymbolBadge(item.symbolCode, 28)}
-                <div style="min-width: 0;">
-                  <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                    <strong style="font-size: 12.5px; color: var(--text-strong);">${safeItemTitle}</strong>
-                    <span class="ltr-num" style="font-size: 10px; font-weight: 700; color: var(--primary); padding: 1px 5px; border-radius: 4px; background: var(--primary-soft);">${safeCode}</span>
-                  </div>
-                  <div class="ltr-num" style="font-size: 10.5px; color: var(--text-muted); margin-top: 1px;">
-                    ${barCount > 0 ? `${barCount} bars cached` : (isFa ? 'آماده همگام‌سازی' : 'Ready to sync')} · ${escapeHtml(spec.providerTicker)} · ${escapeHtml(spec.priceBasis)} · ${escapeHtml(spec.sessionCalendar)} · ${escapeHtml(spec.volumeType)}
-                  </div>
-                </div>
-              </div>
-
-              <div class="tv-settings-symbol-actions">
-                ${
-                  isInWatchlistWithThisSource
-                    ? `
-                      <span style="font-size: 10.5px; font-weight: 700; color: var(--bull); padding: 2px 7px; border-radius: 5px; background: rgba(8,153,129,0.14);">
-                        ✓ ${isFa ? 'فعال' : 'Active'}
-                      </span>
-                      <button
-                        type="button"
-                        class="btn btn-sm"
-                        data-action="delta-sync-symbol"
-                        data-symbol="${safeCode}"
-                        title="${isFa ? 'دریافت کندل‌های جدید' : 'Delta Sync'}"
-                      >
-                        ↻
-                      </button>
-                    `
-                    : `
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-primary"
-                        data-action="activate-source-symbol"
-                        data-provider="${escapeHtml(activeMethod.providerId)}"
-                        data-symbol="${safeCode}"
-                      >
-                        ${
-                          isInWatchlistOtherSource
-                            ? (isFa ? `انتخاب ${escapeHtml(activeMethod.badgeLabel)}` : `Use ${escapeHtml(activeMethod.badgeLabel)}`)
-                            : (isFa ? '+ افزودن' : '+ Add')
-                        }
-                      </button>
-                    `
-                }
-              </div>
-            </div>
-          `;
-            })
-            .join('');
-
-  // Mode 2: Search / Filter by Symbol (Filtered by Market Category + Query)
   const filteredSymbols =
     tab !== 'watchlist'
       ? []
@@ -232,24 +108,6 @@ export function renderSettingsModal(i18n) {
           </div>
 
           <div class="tv-settings-symbol-actions">
-            <select
-              class="input-field ltr-num"
-              style="width: auto; max-width: 100%; min-width: 110px; flex: 1 1 135px; min-height: 28px; padding: 2px 6px; font-size: 11px;"
-              data-action="select-provider-dropdown"
-              data-symbol="${safeCode}"
-              title="${isFa ? 'منبع فعال: TradingView (سایر منابع برای توسعه آینده رزرو شده‌اند)' : 'Active Source: TradingView (Other sources reserved for future versions)'}"
-            >
-              ${s.allowedProviders
-                .map((prov) => {
-                  const isTv = prov === 'tvdatafeed';
-                  return `
-                  <option value="${escapeHtml(prov)}" ${isTv ? 'selected' : ''} ${!isTv ? 'disabled' : ''}>
-                    ${isTv ? '✓ ' : '🔒 '}${escapeHtml(i18n.t('provider_' + prov) || prov)}${!isTv ? (isFa ? ' (توسعه آینده)' : ' (Future)') : ''}
-                  </option>
-                `;
-                })
-                .join('')}
-            </select>
 
             <button
               type="button"
@@ -451,47 +309,6 @@ export function renderSettingsModal(i18n) {
     </div>
   `;
 
-  const localByok = getLocalByokKeys();
-  const byokCard = `
-    <div class="card-subtle" style="margin-bottom: 10px; opacity: 0.78; border-style: dashed;">
-      <div class="row-between" style="margin-bottom: 6px; gap: 8px; flex-wrap: wrap;">
-        <div style="font-size: 13px; font-weight: 700; color: var(--text-strong);">
-          🔑 ${i18n.t('settings_byok_title')}
-        </div>
-        <span class="badge" style="font-size: 10.5px; padding: 2px 8px; background: rgba(245, 158, 11, 0.14); color: #F59E0B; border: 1px solid rgba(245, 158, 11, 0.35);">
-          🔒 ${isFa ? 'غیرفعال — توسعه آینده (فقط TradingView فعال است)' : 'Disabled — Future Release (TradingView Only)'}
-        </span>
-      </div>
-      <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
-        ${
-          isFa
-            ? 'در این نسخه، موتور یکپارچه TradingView (tvdatafeed) به‌عنوان تنها منبع فعال و بدون نیاز به کلید API تنظیم شده است. سایر منابع و کلیدهای API برای نسخه‌های آینده حفظ و غیرفعال شده‌اند.'
-            : 'In this version, the unified TradingView (tvdatafeed) engine is the sole active data source (no API key required). External provider API keys are preserved in disabled state for future releases.'
-        }
-      </div>
-      <form id="settings-byok-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px;">
-        <div>
-          <label style="display: block; font-size: 10.5px; color: var(--text-muted); margin-bottom: 3px;">🔒 Twelve Data API Key (${isFa ? 'توسعه آینده' : 'Future Release'})</label>
-          <input id="byok-twelve-data" type="password" class="input-field ltr-num" style="height: 30px; font-size: 11.5px; cursor: not-allowed;" placeholder="Disabled — Future Version" value="${escapeHtml(localByok.twelveDataApiKey || '')}" autocomplete="off" disabled />
-        </div>
-        <div>
-          <label style="display: block; font-size: 10.5px; color: var(--text-muted); margin-bottom: 3px;">🔒 Stooq API Key (${isFa ? 'توسعه آینده' : 'Future Release'})</label>
-          <input id="byok-stooq" type="password" class="input-field ltr-num" style="height: 30px; font-size: 11.5px; cursor: not-allowed;" placeholder="Disabled — Future Version" value="${escapeHtml(localByok.stooqApiKey || '')}" autocomplete="off" disabled />
-        </div>
-        <div>
-          <label style="display: block; font-size: 10.5px; color: var(--text-muted); margin-bottom: 3px;">🔒 Alpha Vantage API Key (${isFa ? 'توسعه آینده' : 'Future Release'})</label>
-          <input id="byok-alphavantage" type="password" class="input-field ltr-num" style="height: 30px; font-size: 11.5px; cursor: not-allowed;" placeholder="Disabled — Future Version" value="${escapeHtml(localByok.alphaVantageApiKey || '')}" autocomplete="off" disabled />
-        </div>
-        <div>
-          <label style="display: block; font-size: 10.5px; color: var(--text-muted); margin-bottom: 3px;">🔒 Finnhub API Key (${isFa ? 'توسعه آینده' : 'Future Release'})</label>
-          <input id="byok-finnhub" type="password" class="input-field ltr-num" style="height: 30px; font-size: 11.5px; cursor: not-allowed;" placeholder="Disabled — Future Version" value="${escapeHtml(localByok.finnhubApiKey || '')}" autocomplete="off" disabled />
-        </div>
-        <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end; margin-top: 2px;">
-          <button type="submit" class="btn btn-sm" style="cursor: not-allowed; opacity: 0.6;" disabled>🔒 ${i18n.t('settings_byok_save')} (${isFa ? 'غیرفعال' : 'Disabled'})</button>
-        </div>
-      </form>
-    </div>
-  `;
 
   const importSymbolOptions = state.symbols
     .map((s) => `<option value="${escapeHtml(s.symbolCode)}">${escapeHtml(s.symbolCode)}</option>`)
@@ -521,11 +338,11 @@ export function renderSettingsModal(i18n) {
   const historicalImportCard = `
     <details class="tv-accordion">
       <summary>
-        <span>📥 ${i18n.t('settings_import_title') || (isFa ? 'ورود تاریخچه و اصلاح دستی کندل (CSV / EIA XLS / JSON)' : 'Historical Data Import & Manual OHLC (CSV / XLS / JSON)')}</span>
+        <span>${i18n.t('maintenance_csv_import')}</span>
       </summary>
       <div class="tv-accordion-body" style="padding-top: 8px;">
         <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">
-          ${i18n.t('settings_import_subtitle') || (isFa ? 'پشتیبانی از CSV، اکسل EIA RBRTEd.xls (BIFF8/XML/HTML)، DataHub 2-col (فقط D1) و JSON. آپلود تصویر کاملاً مسدود است.' : 'Supports CSV, EIA RBRTEd.xls (BIFF8/XML/HTML), DataHub 2-column daily CSV (forced D1), and JSON. Image uploads are strictly rejected.')}
+          ${i18n.t('maintenance_csv_help')}
         </div>
         ${
           state.importStatusMessage
@@ -536,15 +353,6 @@ export function renderSettingsModal(i18n) {
           <div>
             <label style="display: block; font-size: 10px; color: var(--text-muted); margin-bottom: 2px;">Symbol</label>
             <select id="historical-import-symbol" class="input-field ltr-num" style="height: 32px; font-size: 11.5px;">${importSymbolOptions}</select>
-          </div>
-          <div>
-            <label style="display: block; font-size: 10px; color: var(--text-muted); margin-bottom: 2px;">Source / Provider</label>
-            <select id="historical-import-provider" class="input-field ltr-num" style="height: 32px; font-size: 11.5px;">
-              <option value="tvdatafeed" selected>✓ tvdatafeed (TradingView)</option>
-              <option value="local_csv" disabled>🔒 local_csv (${isFa ? 'توسعه آینده' : 'Future'})</option>
-              <option value="eia_brent_spot" disabled>🔒 eia_brent_spot (${isFa ? 'توسعه آینده' : 'Future'})</option>
-              <option value="stooq" disabled>🔒 stooq (${isFa ? 'توسعه آینده' : 'Future'})</option>
-            </select>
           </div>
           <div>
             <label style="display: block; font-size: 10px; color: var(--text-muted); margin-bottom: 2px;">Timeframe</label>
@@ -566,27 +374,13 @@ export function renderSettingsModal(i18n) {
             </select>
           </div>
           <div style="grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-            <input id="historical-import-file" type="file" accept=".csv,.xls,.json,.txt,text/csv,application/vnd.ms-excel,application/json" class="input-field" style="flex: 1 1 160px; min-width: min(170px, 100%); max-width: 100%; font-size: 11px; padding: 4px;" required />
+            <input id="historical-import-file" type="file" accept=".csv,text/csv" class="input-field" required />
             <button type="submit" class="btn btn-sm btn-primary" data-testid="upload_historical_import_btn">
               📥 ${i18n.t('settings_import_upload_btn') || (isFa ? 'پردازش و ورود فایل' : 'Import File')}
             </button>
           </div>
         </form>
 
-        <form id="manual-ohlc-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100px, 100%), 1fr)); gap: 6px; padding-top: 8px; border-top: 1px dashed var(--border); margin-bottom: 10px;">
-          <div style="grid-column: 1 / -1; font-size: 11px; font-weight: 700; color: var(--text-strong);">
-            ${i18n.t('settings_manual_ohlc_title') || (isFa ? 'ثبت / اصلاح دستی یک کندل (Manual OHLC Entry)' : 'Manual OHLC Entry / Correction')}
-          </div>
-          <input id="manual-ohlc-datetime" type="text" class="input-field ltr-num" style="grid-column: 1 / -1; height: 30px; font-size: 11px;" placeholder="2026-11-13 or 2026-11-13 14:00" required />
-          <input id="manual-ohlc-open" type="number" step="any" class="input-field ltr-num" style="height: 30px; font-size: 11px;" placeholder="Open" required />
-          <input id="manual-ohlc-high" type="number" step="any" class="input-field ltr-num" style="height: 30px; font-size: 11px;" placeholder="High" required />
-          <input id="manual-ohlc-low" type="number" step="any" class="input-field ltr-num" style="height: 30px; font-size: 11px;" placeholder="Low" required />
-          <input id="manual-ohlc-close" type="number" step="any" class="input-field ltr-num" style="height: 30px; font-size: 11px;" placeholder="Close" required />
-          <input id="manual-ohlc-volume" type="number" step="any" min="0" class="input-field ltr-num" style="height: 30px; font-size: 11px;" placeholder="Vol (0)" value="0" />
-          <button type="submit" class="btn btn-sm" data-testid="submit_manual_ohlc_btn">
-            ✓ ${i18n.t('settings_manual_ohlc_btn') || (isFa ? 'ثبت کندل' : 'Save Bar')}
-          </button>
-        </form>
 
         <div class="row-between" style="margin-bottom: 6px;">
           <span style="font-size: 11px; font-weight: 700; color: var(--text-strong);">${isFa ? 'تاریخچه دسته‌های ورود داده (Lineage)' : 'Recent Import Lineage Batches'}</span>
@@ -602,34 +396,15 @@ export function renderSettingsModal(i18n) {
   let bodyHtml = '';
   if (tab === 'sources') {
     bodyHtml = `
+      <p class="ltr-num">TradingView</p>
+      <button type="button" class="btn btn-sm" data-action="export-candles-csv">CSV ↓</button>
       ${serverDiagCard}
-      ${byokCard}
       ${historicalImportCard}
+      ${renderAdminUsersCard(i18n)}
     `;
   } else if (tab === 'watchlist') {
     bodyHtml = `
       <div class="card-subtle" style="margin-bottom: 10px;">
-        <div class="row-between" style="margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
-          <h4 style="margin: 0; font-size: 13.5px; color: var(--text-strong);">${i18n.t('settings_group_sources')}</h4>
-          <div class="chip-group">
-            <button
-              type="button"
-              class="chip ${explorerMode === 'by_symbol' ? 'active' : ''}"
-              data-action="set-explorer-mode"
-              data-mode="by_symbol"
-            >
-              ${isFa ? 'بر اساس نماد' : 'By Symbol'}
-            </button>
-            <button
-              type="button"
-              class="chip ${explorerMode === 'by_source' ? 'active' : ''}"
-              data-action="set-explorer-mode"
-              data-mode="by_source"
-            >
-              ${isFa ? 'بر اساس منبع' : 'By Source'}
-            </button>
-          </div>
-        </div>
 
         <div class="tv-source-filters-grid">
           <div class="tv-combo-field">
@@ -645,23 +420,6 @@ export function renderSettingsModal(i18n) {
               ${marketCategoryOptionsHtml}
             </select>
           </div>
-          ${
-            explorerMode === 'by_source'
-              ? `
-                <div class="tv-combo-field">
-                  <label class="tv-combo-label" for="settings-source-provider-select">
-                    ${isFa ? 'منبع جمع‌آوری داده' : 'Data Source / Provider'}
-                  </label>
-                  <select
-                    id="settings-source-provider-select"
-                    class="input-field tv-combo-select ltr-num"
-                    data-action="select-explorer-provider-select"
-                  >
-                    ${providerOptionsHtml}
-                  </select>
-                </div>
-              `
-              : `
                 <div class="tv-combo-field">
                   <label class="tv-combo-label" for="settings-symbol-search-input">
                     ${isFa ? 'جستجو و افزودن نماد' : 'Search & Add Symbol'}
@@ -681,32 +439,9 @@ export function renderSettingsModal(i18n) {
                     </button>
                   </div>
                 </div>
-              `
-          }
         </div>
 
-        ${
-          explorerMode === 'by_source'
-            ? `
-              ${methodSpecCardHtml}
-              <div class="row-between" style="margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12px; font-weight: 700; color: var(--text-strong);">
-                  ${activeMethod.badgeLabel} (${filteredMethodSymbols.length})
-                </span>
-                ${
-                  marketCat !== 'ALL' && filteredMethodSymbols.length > 0
-                    ? `<button type="button" class="btn btn-sm" data-action="apply-category-provider" data-provider="${activeMethod.providerId}" data-category="${marketCat}">
-                         ✓ ${i18n.t('settings_source_batch_label')}: ${marketCat} → ${activeMethod.badgeLabel}
-                       </button>`
-                    : ''
-                }
-              </div>
-              ${sourceSymbolsRowsHtml}
-            `
-            : `
-              ${symbolsList}
-            `
-        }
+        ${symbolsList}
       </div>
     `;
   } else if (tab === 'theme') {
@@ -991,8 +726,6 @@ export function renderSettingsModal(i18n) {
         </form>
       </div>
 
-      ${renderAdminUsersCard(i18n)}
-
       ${encryptedBackupCard}
 
       <div class="card-subtle">
@@ -1020,7 +753,7 @@ export function renderSettingsModal(i18n) {
 
         <div class="tv-modal-tabs">
           <button type="button" class="tv-modal-tab ${tab === 'sources' ? 'active' : ''}" data-action="set-settings-tab" data-tab="sources">
-            ${isFa ? 'منابع داده و API' : 'Data Sources & APIs'}
+            ${i18n.t('maintenance_tab')}
           </button>
           <button type="button" class="tv-modal-tab ${tab === 'watchlist' ? 'active' : ''}" data-action="set-settings-tab" data-tab="watchlist">
             ${isFa ? 'واچ‌لیست و نمادها' : 'Watchlist & Symbols'}

@@ -773,14 +773,16 @@ export function getInstrumentSpec(symbolCode = 'XAUUSD', providerId = 'tvdatafee
   };
 }
 
-function createDefaultSymbolEntry(symbolCode, decimals, activeProvider, allowedProviders, inWatchlist = true) {
+const DEFAULT_WATCHLIST = new Set(['SPOTBRENT', 'XAUUSD', 'BTCUSD', 'SPX500USD']);
+
+function createDefaultSymbolEntry(symbolCode, decimals, activeProvider, allowedProviders, inWatchlist = DEFAULT_WATCHLIST.has(symbolCode)) {
   return {
     symbolCode,
     decimals,
     inWatchlist,
     activeProvider,
     allowedProviders,
-    timeframe: 'M15',
+    timeframe: 'D1',
     lastClose: 0,
     lastCandleUtc: '',
     lastCandleCloseMs: 0,
