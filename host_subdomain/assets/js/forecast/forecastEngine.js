@@ -21,36 +21,36 @@ import {
   roundToSignificant,
   sha256Hex,
   validateDataReadiness,
-} from './forecastContract.js?v=1.47.41';
-import { extractForecastFeatures } from './featureExtractor.js?v=1.47.41';
-import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from './modelRegistry.js?v=1.47.41';
+} from './forecastContract.js?v=1.47.42';
+import { extractForecastFeatures } from './featureExtractor.js?v=1.47.42';
+import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from './modelRegistry.js?v=1.47.42';
 import {
   applyConformalAdjustmentToQuantiles,
   buildZeroDriftLogNormalNaiveQuantiles,
   computeNaiveSigmaRw,
-} from './statisticalTests.js?v=1.47.41';
+} from './statisticalTests.js?v=1.47.42';
 import {
   buildDisjointNestedSplits,
   buildPriceTrajectoryFromPrediction,
   evaluateWalkForward,
   selectOosChartWinner,
-} from './walkForwardEvaluator.js?v=1.47.41';
+} from './walkForwardEvaluator.js?v=1.47.42';
 import {
   computeForecastStability,
   computeOodAndUncertainty,
   coordinateMultiTimeframe,
   detectKeyZonesAndEventTree,
   evaluateNoEdgeGate,
-} from './forecastV130Analyzer.js?v=1.47.41';
-import { EmpiricalAnalogEngine } from './empiricalAnalogEngine.js?v=1.47.41';
-import { SMCPredictionEngine, computeSmcPrediction } from './smcPredictionEngine.js?v=1.47.41';
-import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.41';
-import { buildDecisionSummary, resolvePathSemantics } from './decisionLayer.js?v=1.47.41';
+} from './forecastV130Analyzer.js?v=1.47.42';
+import { EmpiricalAnalogEngine } from './empiricalAnalogEngine.js?v=1.47.42';
+import { SMCPredictionEngine, computeSmcPrediction } from './smcPredictionEngine.js?v=1.47.42';
+import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.42';
+import { buildDecisionSummary, resolvePathSemantics } from './decisionLayer.js?v=1.47.42';
 import {
   buildBehaviorScenarioContract,
   buildCausalMarketContext,
   extractTrajectoryBehavioralEvents,
-} from './marketContextEngine.js?v=1.47.41';
+} from './marketContextEngine.js?v=1.47.42';
 
 export { EmpiricalAnalogEngine, SMCPredictionEngine };
 

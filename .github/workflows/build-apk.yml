@@ -13,6 +13,7 @@ concurrency:
 jobs:
   build-android-apk:
     name: Build Android APK
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -139,21 +140,25 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run Web Parity & Chronos-2 Architecture Tests
+      - name: Run web checks
         run: |
-          node --test tests/web_parity.test.mjs
-          python3 -m py_compile host_subdomain/scripts/chronos2_worker.py
-          if command -v php >/dev/null 2>&1; then
-            php -l host_subdomain/api/v1/chronos2_forecast.php
-            php -l host_subdomain/api/v1/core/Chronos2QueueManager.php
-            php -l host_subdomain/scripts/cron_process_chronos2_queue.php
-          fi
+          npm test
+          find host_subdomain/api -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Upload Subdomain Web Package Artifact (Public-Safe)
         uses: actions/upload-artifact@v4
         with:
           name: host-subdomain-web-package
-          path: host_subdomain/
+          path: |
+            host_subdomain/
+            !host_subdomain/data/chronos2/**
+            !host_subdomain/scripts/chronos2_worker.py
+            !host_subdomain/scripts/cron_process_chronos2_queue.php
+            !host_subdomain/api/v1/chronos2_forecast.php
+            !host_subdomain/api/v1/core/Chronos2QueueManager.php
+            !host_subdomain/assets/js/strategy/**
+            !host_subdomain/assets/js/algorithms/strategySimulator.js
+            !host_subdomain/assets/js/views/strategyLabView.js
           if-no-files-found: error
 
       - name: Deploy Web Package to cPanel (chart.manico.es)
@@ -165,7 +170,7 @@ jobs:
           DB_NAME: ${{ secrets.DB_NAME }}
           DB_USER: ${{ secrets.DB_USER }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+
         run: |
           if [ -z "$CPANEL_HOST" ] || [ -z "$CPANEL_USERNAME" ] || [ -z "$CPANEL_API_TOKEN" ] || [ -z "$CPANEL_DOCROOT" ]; then
             echo "cPanel deployment secrets not available in this context; skipping remote upload."
@@ -181,17 +186,24 @@ jobs:
               'DB_NAME' => {repr(os.environ.get('DB_NAME', ''))},
               'DB_USER' => {repr(os.environ.get('DB_USER', ''))},
               'DB_PASSWORD' => {repr(os.environ.get('DB_PASSWORD', ''))},
-              'TWELVE_DATA_API_KEY' => {repr(os.environ.get('TWELVE_DATA_API_KEY', ''))},
+
           ];
           """
           with open("host_subdomain/config/env.local.php", "w", encoding="utf-8") as f:
               f.write(cfg)
 
+          deferred_files = {
+              "scripts/chronos2_worker.py", "scripts/cron_process_chronos2_queue.php",
+              "api/v1/chronos2_forecast.php", "api/v1/core/Chronos2QueueManager.php",
+              "assets/js/algorithms/strategySimulator.js", "assets/js/views/strategyLabView.js",
+          }
           bundle = {}
           for root, _, files in os.walk("host_subdomain"):
               for fname in files:
                   full_path = os.path.join(root, fname)
                   rel_path = os.path.relpath(full_path, "host_subdomain").replace("\\", "/")
+                  if rel_path in deferred_files or rel_path.startswith(("data/chronos2/", "assets/js/strategy/")):
+                      continue
                   with open(full_path, "rb") as bf:
                       bundle[rel_path] = base64.b64encode(bf.read()).decode("ascii")
 

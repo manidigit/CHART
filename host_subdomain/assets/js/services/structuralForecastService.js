@@ -3,14 +3,14 @@ import {
   getCachedOrAggregatedCandles,
   isStructuralForecastMatchingTab,
   clearTabStructuralForecast,
-} from '../core/store.js?v=1.47.41';
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.41';
-import { resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.41';
+} from '../core/store.js?v=1.47.42';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.42';
+import { resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.42';
 import {
   computeStructuralForecast,
   computeClosedCandlesDigest,
   STRUCTURAL_FORECAST_ENGINE_ID,
-} from '../algorithms/structuralForecastEngine.js?v=1.47.41';
+} from '../algorithms/structuralForecastEngine.js?v=1.47.42';
 
 function resolveHigherTimeframeForStructural(tf = 'M15') {
   const norm = String(tf || 'M15').trim().toUpperCase();
@@ -62,7 +62,7 @@ function runInBrowserWorkerOrInline(params) {
     try {
       if (!_workerInstance) {
         _workerInstance = new Worker(
-          new URL('../workers/structuralForecastWorker.js?v=1.47.41', import.meta.url),
+          new URL('../workers/structuralForecastWorker.js?v=1.47.42', import.meta.url),
           { type: 'module' }
         );
       }

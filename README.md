@@ -32,6 +32,16 @@ Detailed engineering and operational material: docs/04-development/PROJECT_GUIDE
 
 ---
 
+
+## دامنه نسخه وب 1.47.42
+
+- TradingView تنها فید فعال کندل است. درخواست منابع قدیمی فقط آرشیو همان سری را می‌خواند. شناسه سری و تاریخچه ذخیره‌شده حفظ شده‌اند.
+- گردش وب روی کندل بسته‌شده، اجرای پیش‌بینی، ذخیره و مرور نتیجه تمرکز دارد. Strategy Lab و پنل خبر و داده بیرونی از وب کنار گذاشته شده‌اند.
+- واچ‌لیست حساب جدید با Brent، طلا، بیت‌کوین و S&P 500 در D1 آغاز می‌شود. حساب‌های قبلی انتخاب خود را از فضای کاری بازیابی می‌کنند.
+- CSV در تنظیمات نگهداری در دسترس است. پنل پیشرفته پیش‌بینی و ارزیابی خارج از نمونه برای پژوهش باقی می‌مانند.
+- توسعه Python و Chronos-2 بعد از تهیه سرور مستقل بررسی می‌شود. کد پژوهشی در Git نگهداری و از بسته انتشار وب کنار گذاشته شده است.
+- توسعه اندروید پس از تکمیل نسخه وب بازبینی می‌شود. بیلد APK به اجرای دستی محدود شده است.
+
 ## Overview
 
 **CHART Intelligence** is an independent platform for viewing, analyzing, and evaluating probabilistic multi-timeframe financial market charts (`M15`, `M30`, `H1`, `H4`, `D1`, `W1`). The project combines a native Android application (Kotlin / Jetpack Compose) with a modular web terminal (`https://chart.manico.es`), unified through a PHP REST API and MariaDB central core.

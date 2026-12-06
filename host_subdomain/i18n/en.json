@@ -1,4 +1,7 @@
 {
+  "maintenance_tab": "Maintenance",
+  "maintenance_csv_import": "Import historical CSV",
+  "maintenance_csv_help": "Choose a CSV with historical candle data.",
   "app_name": "Chart Intelligence",
   "app_subtitle": "Multi-Horizon Financial Chart Analysis · Phase 1",
   "nav_watchlist": "Watchlist",

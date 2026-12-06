@@ -1,5 +1,5 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.41';
-import { TimeframeAggregator } from '../algorithms/timeframeAggregator.js?v=1.47.41';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.42';
+import { TimeframeAggregator } from '../algorithms/timeframeAggregator.js?v=1.47.42';
 
 const STORAGE_KEY_THEME = 'ci_theme_dark';
 const STORAGE_KEY_PREFS = 'ci_chart_prefs_v4';
@@ -773,14 +773,16 @@ export function getInstrumentSpec(symbolCode = 'XAUUSD', providerId = 'tvdatafee
   };
 }
 
-function createDefaultSymbolEntry(symbolCode, decimals, activeProvider, allowedProviders, inWatchlist = true) {
+const DEFAULT_WATCHLIST = new Set(['SPOTBRENT', 'XAUUSD', 'BTCUSD', 'SPX500USD']);
+
+function createDefaultSymbolEntry(symbolCode, decimals, activeProvider, allowedProviders, inWatchlist = DEFAULT_WATCHLIST.has(symbolCode)) {
   return {
     symbolCode,
     decimals,
     inWatchlist,
     activeProvider,
     allowedProviders,
-    timeframe: 'M15',
+    timeframe: 'D1',
     lastClose: 0,
     lastCandleUtc: '',
     lastCandleCloseMs: 0,

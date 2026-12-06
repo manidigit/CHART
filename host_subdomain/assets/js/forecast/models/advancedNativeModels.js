@@ -1,4 +1,4 @@
-import { MODEL_EXECUTION_STATUS, enforceMonotonicQuantiles } from '../forecastContract.js?v=1.47.41';
+import { MODEL_EXECUTION_STATUS, enforceMonotonicQuantiles } from '../forecastContract.js?v=1.47.42';
 
 export const CANONICAL_FORECAST_HORIZON = 60;
 

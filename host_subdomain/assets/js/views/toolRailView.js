@@ -1,4 +1,4 @@
-import { state } from '../core/store.js?v=1.47.41';
+import { state } from '../core/store.js?v=1.47.42';
 
 const PHASE2_TOOL_DEFS = [
   { id: 'avwap', shortLabel: 'AVWAP', anchors: 1 },
@@ -326,7 +326,6 @@ export function renderMobileBottomSheet(activeTab, mobileSheet, i18n) {
             <button type="button" class="btn" style="flex: 1;" data-action="zoom-in">+ ${i18n.t('chart_zoom_in')}</button>
             <button type="button" class="btn" style="flex: 1;" data-action="zoom-out">- ${i18n.t('chart_zoom_out')}</button>
             <button type="button" class="btn" data-action="open-modal" data-modal="object-tree">${isFa ? 'درخت اشیاء' : 'Object Tree'}${activeTab.drawings && activeTab.drawings.length > 0 ? ` (${activeTab.drawings.length})` : ''}</button>
-            <button type="button" class="btn" data-action="open-modal" data-modal="strategy-lab">${isFa ? 'شبیه‌ساز استراتژی' : 'Strategy Lab'}</button>
             ${
               activeTab.selectedDrawingId
                 ? `<button type="button" class="btn" style="color: var(--bear); border-color: var(--bear);" data-action="delete-drawing">${i18n.t('draw_delete_selected')}</button>`
@@ -359,7 +358,6 @@ export function renderMobileBottomSheet(activeTab, mobileSheet, i18n) {
       { key: 'showKeltner', action: 'toggle-keltner', label: 'Keltner' },
       { key: 'showDonchian', action: 'toggle-donchian', label: 'Donchian' },
       { key: 'showMtfEma', action: 'toggle-mtf-ema', label: 'MTF EMA' },
-      { key: 'showKillzones', action: 'toggle-killzones', label: 'Killzones' },
       { key: 'showVolumeProfile', action: 'toggle-volume-profile', label: 'Vol Profile' },
       { key: 'showSrZones', action: 'toggle-sr-zones', label: 'S/R Zones' },
       { key: 'showSmcStructure', action: 'toggle-smc-structure', label: 'SMC (BOS)' },

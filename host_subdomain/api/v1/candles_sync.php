@@ -7,13 +7,7 @@ require_once __DIR__ . '/algorithms/UtcTimeAnchor.php';
 require_once __DIR__ . '/algorithms/CandleValidator.php';
 require_once __DIR__ . '/algorithms/TimeframeAggregator.php';
 require_once __DIR__ . '/algorithms/GapDetector.php';
-require_once __DIR__ . '/providers/YahooFinanceAdapter.php';
-require_once __DIR__ . '/providers/TwelveDataAdapter.php';
-require_once __DIR__ . '/providers/DukascopyAdapter.php';
-require_once __DIR__ . '/providers/EiaBenchmarkAdapter.php';
 require_once __DIR__ . '/providers/TvDatafeedAdapter.php';
-require_once __DIR__ . '/providers/BiquoteAdapter.php';
-require_once __DIR__ . '/providers/StooqAdapter.php';
 require_once __DIR__ . '/providers/ProviderCatalog.php';
 
 use ChartIntelligence\Algorithms\CandleValidator;
@@ -21,13 +15,7 @@ use ChartIntelligence\Algorithms\GapDetector;
 use ChartIntelligence\Algorithms\UtcTimeAnchor;
 use ChartIntelligence\Core\ApiEnvelope;
 use ChartIntelligence\Core\Database;
-use ChartIntelligence\Providers\BiquoteAdapter;
-use ChartIntelligence\Providers\DukascopyAdapter;
-use ChartIntelligence\Providers\EiaBenchmarkAdapter;
-use ChartIntelligence\Providers\StooqAdapter;
 use ChartIntelligence\Providers\TvDatafeedAdapter;
-use ChartIntelligence\Providers\TwelveDataAdapter;
-use ChartIntelligence\Providers\YahooFinanceAdapter;
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     ApiEnvelope::sendCorsAndSecurityHeaders('GET, OPTIONS');
@@ -35,9 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 $symbol = strtoupper(preg_replace('/[^A-Za-z0-9._:-]/', '', $_GET['symbol'] ?? 'XAUUSD'));
-$provider = strtolower(preg_replace('/[^a-z0-9_]/', '', $_GET['provider'] ?? 'twelve_data'));
+$provider = strtolower(preg_replace('/[^a-z0-9_]/', '', $_GET['provider'] ?? 'tvdatafeed'));
 $timeframe = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $_GET['timeframe'] ?? 'M15'));
-$userApiKey = trim((string) ($_SERVER['HTTP_X_PROVIDER_API_KEY'] ?? ($_GET['api_key'] ?? '')));
 if (!in_array($timeframe, ['M15', 'M30', 'H1', 'H4', 'D1', 'W1'], true)) {
     $timeframe = 'M15';
 }
@@ -58,7 +45,7 @@ $chartId = \ChartIntelligence\Providers\ProviderCatalog::resolveChartId($symbol)
 $priceBasis = \ChartIntelligence\Providers\ProviderCatalog::resolvePriceBasis($symbol, $provider);
 
 // 1. Purge synthetic OTC weekend micro-spread rows only during explicit backfill requests
-if ($pdo !== null && $forceBackfill && $timeframe !== 'D1' && $timeframe !== 'W1' && UtcTimeAnchor::isOtcWeekendSymbol($symbol)) {
+if ($provider === 'tvdatafeed' && $pdo !== null && $forceBackfill && $timeframe !== 'D1' && $timeframe !== 'W1' && UtcTimeAnchor::isOtcWeekendSymbol($symbol)) {
     try {
         $purgeStmt = $pdo->prepare(
             "DELETE FROM candles
@@ -136,21 +123,8 @@ $minRequiredBarsForCache = $clientSinceMs > 0 ? 30 : match ($timeframe) {
 $effectiveSinceMs = max($maxOpenMs, $clientSinceMs);
 $hasSufficientBase = ($pdo !== null && $storedCount >= $minRequiredBarsForCache) || ($clientSinceMs > 0);
 
-$resolveProviderError = static function (string $provId): string {
-    return match ($provId) {
-        'tvdatafeed' => TvDatafeedAdapter::$lastError,
-        'biquote' => BiquoteAdapter::$lastError,
-        'twelve_data' => TwelveDataAdapter::$lastError,
-        'dukascopy' => DukascopyAdapter::$lastError,
-        'stooq' => StooqAdapter::$lastError,
-        'eia_brent_spot' => EiaBenchmarkAdapter::$lastError,
-        'yahoo_finance' => YahooFinanceAdapter::$lastError,
-        'local_csv' => '',
-        default => 'Unsupported provider',
-    };
-};
-
-if ($provider === 'local_csv') {
+// Legacy providers remain readable under their original series keys.
+if ($provider !== 'tvdatafeed') {
     $syncMode = 'DB_CACHE_HIT';
     $upstreamSucceeded = true;
 } elseif ($hasSufficientBase && !$forceBackfill && $effectiveSinceMs >= $expectedLastClosedOpenMs) {
@@ -165,17 +139,8 @@ if ($provider === 'local_csv') {
     $missingBars = (int) ceil(max(0, $expectedLastClosedOpenMs - $effectiveSinceMs) / max(1, $stepMs)) + 6;
     $deltaFetchLimit = max(12, min($limit, $missingBars));
 
-    $rawDelta = match ($provider) {
-        'tvdatafeed' => TvDatafeedAdapter::fetchClosedCandles($symbol, $timeframe, $deltaFetchLimit, $nowMs, true, $effectiveSinceMs),
-        'biquote' => BiquoteAdapter::fetchClosedCandles($symbol, $timeframe, $deltaFetchLimit, $nowMs, $effectiveSinceMs),
-        'twelve_data' => TwelveDataAdapter::fetchClosedCandles($symbol, $timeframe, $deltaFetchLimit, $nowMs, $effectiveSinceMs, $userApiKey),
-        'dukascopy' => DukascopyAdapter::fetchClosedCandles($symbol, $timeframe, $deltaFetchLimit, $nowMs, $effectiveSinceMs),
-        'stooq' => StooqAdapter::fetchClosedCandles($symbol, $timeframe, $deltaFetchLimit, $nowMs, $effectiveSinceMs, $userApiKey),
-        'eia_brent_spot' => EiaBenchmarkAdapter::fetchClosedCandles($symbol, $deltaFetchLimit, $nowMs, $effectiveSinceMs),
-        'yahoo_finance' => YahooFinanceAdapter::fetchClosedCandles($symbol, $timeframe, $deltaFetchLimit, $nowMs, $effectiveSinceMs),
-        default => [],
-    };
-    $upstreamError = $resolveProviderError($provider);
+    $rawDelta = TvDatafeedAdapter::fetchClosedCandles($symbol, $timeframe, $deltaFetchLimit, $nowMs, true, $effectiveSinceMs);
+    $upstreamError = TvDatafeedAdapter::$lastError;
     $upstreamSucceeded = ($upstreamError === '');
 
     $validatedDelta = CandleValidator::filterSyntheticWeekendAndCombCandles($rawDelta, $symbol, $timeframe);
@@ -188,17 +153,8 @@ if ($provider === 'local_csv') {
 } else {
     // [STATE 3: INITIAL_BACKFILL] First time for this (symbol, provider, timeframe) or explicit backfill=1 requested.
     $syncMode = 'INITIAL_BACKFILL';
-    $rawInitial = match ($provider) {
-        'tvdatafeed' => TvDatafeedAdapter::fetchClosedCandles($symbol, $timeframe, $limit, $nowMs, true, 0),
-        'biquote' => BiquoteAdapter::fetchClosedCandles($symbol, $timeframe, $limit, $nowMs, 0),
-        'twelve_data' => TwelveDataAdapter::fetchClosedCandles($symbol, $timeframe, $limit, $nowMs, 0, $userApiKey),
-        'dukascopy' => DukascopyAdapter::fetchClosedCandles($symbol, $timeframe, $limit, $nowMs, 0),
-        'stooq' => StooqAdapter::fetchClosedCandles($symbol, $timeframe, $limit, $nowMs, 0, $userApiKey),
-        'eia_brent_spot' => EiaBenchmarkAdapter::fetchClosedCandles($symbol, $limit, $nowMs, 0),
-        'yahoo_finance' => YahooFinanceAdapter::fetchClosedCandles($symbol, $timeframe, $limit, $nowMs, 0),
-        default => [],
-    };
-    $upstreamError = $resolveProviderError($provider);
+    $rawInitial = TvDatafeedAdapter::fetchClosedCandles($symbol, $timeframe, $limit, $nowMs, true, 0);
+    $upstreamError = TvDatafeedAdapter::$lastError;
     $upstreamSucceeded = ($upstreamError === '' && !empty($rawInitial));
     $incomingDeltaCandles = CandleValidator::filterSyntheticWeekendAndCombCandles($rawInitial, $symbol, $timeframe);
     $fetchedNewBars = count($incomingDeltaCandles);

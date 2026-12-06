@@ -1,5 +1,5 @@
-import { TechnicalIndicators } from './technicalIndicators.js?v=1.47.41';
-import { GapDetector } from './gapDetector.js?v=1.47.41';
+import { TechnicalIndicators } from './technicalIndicators.js?v=1.47.42';
+import { GapDetector } from './gapDetector.js?v=1.47.42';
 
 /**
  * TechnicalAnalysisCore (Web ES Module) — Phases A–F of TECHNICAL_ANALYSIS_CORE_IMPLEMENTATION_PLAN_V1.
