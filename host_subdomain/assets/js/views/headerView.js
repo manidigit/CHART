@@ -16,9 +16,9 @@ export function renderTopHeaderBar(activeTab, i18n) {
   const allowedTfs =
     activeTab && (activeTab.provider === 'eia_brent_spot' || activeTab.provider === 'stooq')
       ? ['D1', 'W1']
-      : ['M15', 'M30', 'H1', 'H4', 'D1', 'W1'];
+      : ['D1', 'W1', 'H4', 'H1', 'M30', 'M15'];
 
-  const currentTf = (activeTab && activeTab.timeframe) || 'M15';
+  const currentTf = (activeTab && activeTab.timeframe) || 'D1';
   const currentTfLabel = PriceFormatter.displayTimeframeLabel(currentTf);
   const isFa = i18n.getCurrentLanguage() === 'fa';
   const activeTopDropdown = state.activeTopDropdown || null;

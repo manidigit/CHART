@@ -12,11 +12,11 @@ register(
 );
 
 
-test('FORECAST-MIGRATION-UI-01: Unified Forecast Studio discloses shelved shared-hosting capabilities and removes Legacy switcher', async () => {
+test('FORECAST-MIGRATION-UI-01: Unified Forecast Studio omits shelved engines and the legacy switcher', async () => {
     const appSource = await readFile(new URL('../host_subdomain/assets/js/app.js', import.meta.url), 'utf8');
-    assert.match(appSource, /Legacy capabilities not yet migrated and verified in New/);
-    assert.match(appSource, /Chronos-2 · Not migrated/);
-    assert.match(appSource, /Python models · Not migrated/);
+    assert.doesNotMatch(appSource, /Legacy capabilities not yet migrated and verified in New/);
+    assert.doesNotMatch(appSource, /Chronos-2 · Not migrated/);
+    assert.doesNotMatch(appSource, /Python models · Not migrated/);
     assert.match(appSource, /renderBacktestPanel\(nativeEvaluation/);
     assert.match(appSource, /renderLedgerPanel\(Number\(activeTab\?\.decimals \|\| 2\), isFa\)/);
     assert.match(appSource, /usesNativeEvaluation\s*=\s*selected === 'structural' && isNativeModelSelected/);
@@ -934,7 +934,7 @@ test('CATALOG-94: expanded 94-symbol catalog, TradingView-only active, no duplic
     assert.equal(state.symbols.length, 94);
     assert.equal(new Set(state.symbols.map((s) => s.symbolCode)).size, 94, 'state.symbols must not contain duplicates');
     const inWatchlistCount = state.symbols.filter((s) => s.inWatchlist).length;
-    assert.equal(inWatchlistCount, 22, 'Default watchlist must stay uncluttered with 22 symbols');
+    assert.equal(inWatchlistCount, 4, 'Default watchlist contains the four primary instruments');
 
     for (const symCode of [
         'AVGO', 'PLTR', 'BRK.B', 'TSM', 'ASML', 'SKHY', '2222.SR',
@@ -1733,7 +1733,7 @@ test('FORECAST-NEW-STUDIO-01: New Native workspace restores Forecast Studio work
   assert.ok(app.includes("['models', isFa"));
   assert.ok(app.includes("['backtest', isFa"));
   assert.ok(app.includes("['ledger', isFa"));
-  assert.ok(app.includes('data-action="record-forecast-snapshot"'));
+  assert.doesNotMatch(app, /data-action="record-forecast-snapshot"/);
   assert.ok(app.includes('data-action="apply-native-forecast-to-chart"'));
   assert.ok(app.includes('data-action="set-forecast-render-mode"'));
   assert.ok(app.includes('data-action="set-forecast-coord-mode"'));
@@ -3844,7 +3844,7 @@ test('FORECAST-LEDGER-UX-BUGFIX-02: prevents cached batch collisions, duplicate 
   // 5. app.js preserves Structural JS & SMC previews across subtabs and removes duplicate topbar batch button
   assert.doesNotMatch(appSource, /const structuralPreview = !usesNativeEvaluation && nativeTab === 'overview'/);
   assert.match(appSource, /class="ci-fc-controls-drawer"/);
-  assert.match(appSource, /class="ci-fc-legacy-disclosure"/);
+  assert.doesNotMatch(appSource, /class="ci-fc-legacy-disclosure"/);
   assert.match(appSource, /requireMultiple:\s*true/);
 
   // Clean up

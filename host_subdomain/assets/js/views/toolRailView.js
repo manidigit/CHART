@@ -46,12 +46,6 @@ export function renderLeftToolRail(activeTab, i18n, activeRailPopup = null) {
       <button class="btn btn-icon ${tool === 'fib' || tool === 'fib_retracement' ? 'active' : ''}" data-action="set-tool" data-tool="fib_retracement" title="${i18n.t('draw_tool_fib')}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="5" x2="21" y2="5"/><line x1="3" y1="10" x2="21" y2="10" stroke="#F59E0B"/><line x1="3" y1="14" x2="21" y2="14" stroke="#F59E0B"/><line x1="3" y1="19" x2="21" y2="19"/><line x1="4" y1="19" x2="20" y2="5" stroke="#2962FF" stroke-dasharray="2 2"/></svg>
       </button>
-      <button class="btn btn-icon ${tool === 'long_position' ? 'active' : ''}" data-action="set-tool" data-tool="long_position" title="${i18n.t('draw_tool_long_pos')}">
-        <svg width="16" height="16" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="9" fill="#26A69A" opacity="0.9" rx="1"/><rect x="3" y="12" width="18" height="9" fill="#EF5350" opacity="0.9" rx="1"/><line x1="3" y1="12" x2="21" y2="12" stroke="#FFFFFF" stroke-width="1.5"/></svg>
-      </button>
-      <button class="btn btn-icon ${tool === 'short_position' ? 'active' : ''}" data-action="set-tool" data-tool="short_position" title="${i18n.t('draw_tool_short_pos')}">
-        <svg width="16" height="16" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="9" fill="#EF5350" opacity="0.9" rx="1"/><rect x="3" y="12" width="18" height="9" fill="#26A69A" opacity="0.9" rx="1"/><line x1="3" y1="12" x2="21" y2="12" stroke="#FFFFFF" stroke-width="1.5"/></svg>
-      </button>
       <button class="btn btn-icon ${tool === 'hline' || tool === 'horizontal_line' ? 'active' : ''}" data-action="set-tool" data-tool="horizontal_line" title="${i18n.t('draw_tool_hline')}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="12" cy="12" r="2"/></svg>
       </button>
@@ -267,8 +261,6 @@ export function renderMobileBottomSheet(activeTab, mobileSheet, i18n) {
       { id: 'fib_retracement', label: i18n.t('draw_tool_fib') },
       { id: 'horizontal_line', label: i18n.t('draw_tool_hline') },
       { id: 'vertical_line', label: i18n.t('draw_tool_vline') },
-      { id: 'long_position', label: i18n.t('draw_tool_long_pos') },
-      { id: 'short_position', label: i18n.t('draw_tool_short_pos') },
       ...PHASE2_TOOL_DEFS.map((pt) => ({
         id: pt.id,
         label: i18n.t(`draw_tool_${pt.id}`) || pt.shortLabel,

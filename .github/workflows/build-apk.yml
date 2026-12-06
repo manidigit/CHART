@@ -266,6 +266,18 @@ jobs:
                   }}
               }}
 
+              // Retire exact web entry points that used to be published in place.
+              foreach ([
+                  'api/v1/chronos2_forecast.php', 'api/v1/core/Chronos2QueueManager.php',
+                  'scripts/chronos2_worker.py', 'scripts/cron_process_chronos2_queue.php',
+                  'assets/js/views/strategyLabView.js', 'assets/js/algorithms/strategySimulator.js',
+                  'assets/js/strategy/classicalGenerators.js', 'assets/js/strategy/forecastStrategyBridge.js',
+                  'assets/js/strategy/riskRewardEngine.js', 'assets/js/strategy/signalEngine.js'
+              ] as $retiredPath) {{
+                  $retired = __DIR__ . '/' . $retiredPath;
+                  if (is_file($retired)) @unlink($retired);
+              }}
+
               // Remove deprecated static candle CSV/JSON directory on host (MariaDB is the sole candle store)
               $removedLegacyTvFiles = 0;
               $legacyTvDir = __DIR__ . '/data/tvdatafeed';

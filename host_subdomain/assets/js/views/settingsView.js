@@ -400,6 +400,7 @@ export function renderSettingsModal(i18n) {
       <button type="button" class="btn btn-sm" data-action="export-candles-csv">CSV ↓</button>
       ${serverDiagCard}
       ${historicalImportCard}
+      ${renderAdminUsersCard(i18n)}
     `;
   } else if (tab === 'watchlist') {
     bodyHtml = `
@@ -724,8 +725,6 @@ export function renderSettingsModal(i18n) {
           </div>
         </form>
       </div>
-
-      ${renderAdminUsersCard(i18n)}
 
       ${encryptedBackupCard}
 
