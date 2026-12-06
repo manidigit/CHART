@@ -135,7 +135,7 @@ test('ARCH-01: every browser module shares one canonical store.js module URL', a
         assert.ok(match, `Missing shared store import in ${file}`);
         versions.push(match[1]);
     }
-    assert.deepEqual([...new Set(versions)], ['1.47.42'], 'All UI, chart, forecast and service modules must share one store singleton');
+    assert.deepEqual([...new Set(versions)], ['1.47.43'], 'All UI, chart, forecast and service modules must share one store singleton');
 });
 
 test('ARCH-02: unified ES module cache-busting, global store singleton guard, overlay cleanup & focus-pull tab guard', async () => {
@@ -1184,14 +1184,14 @@ test('CHRONOS2-INTEGRATION: pinned amazon/chronos-2 revision, 21-quantile Close-
     const appJsSrc = fs.readFileSync(path.resolve('host_subdomain/assets/js/app.js'), 'utf8');
     const storeJsSrc = fs.readFileSync(path.resolve('host_subdomain/assets/js/core/store.js'), 'utf8');
     const apiServiceJsSrc = fs.readFileSync(path.resolve('host_subdomain/assets/js/services/apiService.js'), 'utf8');
-    assert.equal(indexHtmlSrc.includes('?v=1.47.42'), true);
+    assert.equal(indexHtmlSrc.includes('?v=1.47.43'), true);
     assert.equal(indexHtmlSrc.includes('?v=1.47.0'), false);
     assert.equal(indexHtmlSrc.includes('?v=1.46.1'), false);
     assert.equal(indexHtmlSrc.includes('?v=1.45.2'), false);
     assert.equal(appJsSrc.includes('?v=1.43.0'), false);
     assert.equal(appJsSrc.includes('?v=1.46.1'), false);
     assert.equal(appJsSrc.includes('?v=1.47.0'), false);
-    assert.equal(appJsSrc.includes('?v=1.47.42'), true);
+    assert.equal(appJsSrc.includes('?v=1.47.43'), true);
 
     // Verify Strictly On-Demand Architecture: No Cron dependency, No Queue files, No Auto-execution
     assert.equal(phpEndpointSrc.includes('enqueue_only'), false, 'Endpoint must not support enqueue_only');
@@ -1778,7 +1778,7 @@ test('FORECAST-NEW-COMPARE-02: selected Native model carries successful peer tra
 
 test('FORECAST-NEW-COMPARE-03: main chart renderer module cache is invalidated with comparison overlay release', async () => {
   const app = await readFile(new URL('../host_subdomain/assets/js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /chartRenderer\.js\?v=1\.47\.42/);
+  assert.match(app, /chartRenderer\.js\?v=1\.47\.43/);
 });
 
 test('FORECAST-PHASE1-PARITY-01: adapter preserves AUTO OOS metadata, render mode, and validated Coordinated MTF points', async () => {
@@ -1879,9 +1879,9 @@ test('FORECAST-PHASE3-LEGACY-CLEANUP-01: Phase 3 removes Legacy Studio UI, chart
   assert.doesNotMatch(header, /toggle-legacy-forecast-chart/);
   assert.doesNotMatch(renderer, /legacyForecastPoints|hasValidLegacyForecast|Legacy Forecast Studio/);
   assert.doesNotMatch(app, /renderForecastStudioView|LEGACY_MIGRATED_UI_DISABLED|toggle-legacy-forecast-chart|apply-forecast-to-chart|set-forecast-engine|data-engine="legacy"/);
-  assert.match(app, /forecastView\.js\?v=1\.47\.42/);
-  assert.match(app, /headerView\.js\?v=1\.47\.42/);
-  assert.match(app, /chartRenderer\.js\?v=1\.47\.42/);
+  assert.match(app, /forecastView\.js\?v=1\.47\.43/);
+  assert.match(app, /headerView\.js\?v=1\.47\.43/);
+  assert.match(app, /chartRenderer\.js\?v=1\.47\.43/);
   assert.match(store, /forecastEngineMode:\s*'structural',\s*showFutureProjection:\s*false/);
 });
 
@@ -2626,7 +2626,7 @@ test('BUGFIX-V14741-UI-SYNC-TF-SMC: topbar pinning, full MariaDB hydration past 
   assert.match(css, /\.tv-topbar\s*\{[\s\S]*?overflow:\s*hidden;/, 'Topbar container must keep overflow:hidden so right actions stay pinned');
   assert.match(css, /\.tv-topbar-left\s*\{[\s\S]*?flex:\s*1\s+1\s+auto;[\s\S]*?min-width:\s*0;[\s\S]*?overflow-x:\s*auto;/, 'Topbar left must flex/scroll internally');
   assert.match(css, /\.tv-topbar-right\s*\{[\s\S]*?flex-shrink:\s*0;/, 'Topbar right controls must never shrink off-screen');
-  assert.match(html, /theme\.css\?v=1\.47\.42/, 'index.html must cache-bust theme.css to v1.47.42');
+  assert.match(html, /theme\.css\?v=1\.47\.43/, 'index.html must cache-bust theme.css to v1.47.43');
 
   // 2. Full MariaDB history hydration past the 250-bar localStorage mirror cap (STORAGE-QUOTA-01 preserved)
   assert.equal(typeof storeMod.markCandleKeyHydratedFromServer, 'function');
@@ -4942,12 +4942,12 @@ test('FORECAST-P1-PATH-QUALITY-MARKET-CONTEXT-01: Phase P1 Causal Market Context
     extractSeriesTurningPoints,
     computePullbackAndRangeMetrics,
     evaluatePathQualityVector,
-  } = await import('../host_subdomain/assets/js/forecast/marketContextEngine.js?v=1.47.42');
-  const { evaluateWalkForward } = await import('../host_subdomain/assets/js/forecast/walkForwardEvaluator.js?v=1.47.42');
-  const { defaultForecastRegistry } = await import('../host_subdomain/assets/js/forecast/modelRegistry.js?v=1.47.42');
-  const { ForecastEngine } = await import('../host_subdomain/assets/js/forecast/forecastEngine.js?v=1.47.42');
-  const { ForecastLedger } = await import('../host_subdomain/assets/js/forecast/forecastLedger.js?v=1.47.42');
-  const { renderBacktestPanel, renderLedgerPanel } = await import('../host_subdomain/assets/js/views/forecastView.js?v=1.47.42');
+  } = await import('../host_subdomain/assets/js/forecast/marketContextEngine.js?v=1.47.43');
+  const { evaluateWalkForward } = await import('../host_subdomain/assets/js/forecast/walkForwardEvaluator.js?v=1.47.43');
+  const { defaultForecastRegistry } = await import('../host_subdomain/assets/js/forecast/modelRegistry.js?v=1.47.43');
+  const { ForecastEngine } = await import('../host_subdomain/assets/js/forecast/forecastEngine.js?v=1.47.43');
+  const { ForecastLedger } = await import('../host_subdomain/assets/js/forecast/forecastLedger.js?v=1.47.43');
+  const { renderBacktestPanel, renderLedgerPanel } = await import('../host_subdomain/assets/js/views/forecastView.js?v=1.47.43');
 
   // 1. F-03 & F-04: Causal Swing confirmation lag (index + swingLen) & BOS/CHoCH replay causality
   const stepMs = 15 * 60 * 1000;
@@ -6438,4 +6438,19 @@ test('FORECAST-SIMPLE-01: default route starts with user actions and reports dir
   });
   assert.equal(summarizeForecastForReader(points, [actual[0], null, actual[2]], 100).count, 1);
   assert.equal(summarizeForecastForReader(points, [actual[1], actual[2]], 100).count, 0);
+});
+
+test('forecast archive preserves mounted details and filters stored sessions before pagination', async () => {
+  const app = await readFile(new URL('../host_subdomain/assets/js/app.js', import.meta.url), 'utf8');
+  const view = await readFile(new URL('../host_subdomain/assets/js/views/forecastView.js', import.meta.url), 'utf8');
+  const api = await readFile(new URL('../host_subdomain/api/v1/forecast_ledger_sync.php', import.meta.url), 'utf8');
+  const mount = view.slice(view.indexOf('export function mountForecastSessionArchive'), view.indexOf('const PATH_SIMILARITY'));
+  assert.match(app, /archive\.replaceWith\(existingArchive\)/);
+  assert.match(app, /if \(document\.querySelector\('\[data-forecast-session-archive\]'\)\) return;/);
+  assert.match(mount, /container\.dataset\.archiveMounted\) return/);
+  assert.match(mount, /page: requestedPage, \.\.\.requestedFilters/);
+  assert.match(mount, /if \(command === 'back'\) \{\s+showList\(\)/);
+  assert.doesNotMatch(mount, /actual\.click\(\)/);
+  assert.match(api, /\$list->execute\(\[\$username, \$symbol, \$symbol, \$timeframe, \$timeframe, \$query\]\)/);
+  assert.match(api, /ORDER BY created_at_utc DESC, session_id DESC LIMIT 21 OFFSET/);
 });

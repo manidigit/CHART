@@ -1,12 +1,12 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.42';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.43';
 import {
   state,
   escapeHtml,
   getIndicatorColorPalette,
   UNIVERSAL_COLOR_PALETTE,
   DEFAULT_INDICATOR_COLORS,
-} from '../core/store.js?v=1.47.42';
-import { renderSymbolBadge } from './watchlistView.js?v=1.47.42';
+} from '../core/store.js?v=1.47.43';
+import { renderSymbolBadge } from './watchlistView.js?v=1.47.43';
 
 export function renderTopHeaderBar(activeTab, i18n) {
   const sym = activeTab
@@ -16,9 +16,9 @@ export function renderTopHeaderBar(activeTab, i18n) {
   const allowedTfs =
     activeTab && (activeTab.provider === 'eia_brent_spot' || activeTab.provider === 'stooq')
       ? ['D1', 'W1']
-      : ['D1', 'W1', 'H4', 'H1', 'M30', 'M15'];
+      : ['M15', 'M30', 'H1', 'H4', 'D1', 'W1'];
 
-  const currentTf = (activeTab && activeTab.timeframe) || 'D1';
+  const currentTf = (activeTab && activeTab.timeframe) || 'M15';
   const currentTfLabel = PriceFormatter.displayTimeframeLabel(currentTf);
   const isFa = i18n.getCurrentLanguage() === 'fa';
   const activeTopDropdown = state.activeTopDropdown || null;
@@ -213,7 +213,7 @@ export function renderTopHeaderBar(activeTab, i18n) {
     statusText = i18n.t('chart_status_cached');
   } else if (connStatus === 'LIVE' && PriceFormatter.isMarketOpen(Date.now(), sym ? sym.symbolCode : 'XAUUSD')) {
     statusDotColor = 'var(--bull)';
-    statusDotClass = 'ci-status-dot ci-status-closed';
+    statusDotClass = 'ci-status-dot ci-status-live';
     statusText = i18n.t('chart_status_live');
   }
 
@@ -223,6 +223,8 @@ export function renderTopHeaderBar(activeTab, i18n) {
   const indicatorsLabel = isFa ? 'اندیکاتورها' : 'Indicators';
   const chartNavLabel = isFa ? 'چارت' : 'Chart';
   const forecastNavLabel = isFa ? 'پیش‌بینی' : 'Forecast';
+  const strategyNavLabel = isFa ? 'استراتژی' : 'Strategy';
+  const performanceNavLabel = isFa ? 'عملکرد' : 'Performance';
   const watchlistNavLabel = isFa ? 'واچ‌لیست' : 'Watchlist';
   const settingsNavLabel = isFa ? 'تنظیمات' : 'Settings';
 
@@ -269,19 +271,22 @@ export function renderTopHeaderBar(activeTab, i18n) {
 
   const isForecastView = state.activeWorkspaceView === 'forecast';
   const isSettingsActive = state.activeModal === 'settings';
-  const isOverviewActive = !isSettingsActive && Boolean(state.symbolOverviewCode);
+  const isStrategyActive = state.activeModal === 'strategy-lab';
+  const isOverviewActive = !isSettingsActive && !isStrategyActive && Boolean(state.symbolOverviewCode);
   const isWatchlistActive =
     !isSettingsActive &&
+    !isStrategyActive &&
     !isOverviewActive &&
     Boolean(state.isSideDrawerOpen);
 
   const forecastDisabledTitle = isFa ? 'ورود به فضای مستقل پیش‌بینی' : 'Open dedicated Forecast workspace';
+  const strategyNavTitle = isFa ? 'شبیه‌ساز آفلاین استراتژی (فاز ۶)' : 'Offline Strategy Simulator (Phase 6)';
 
   const topWorkspaceNavHtml = `
         <div class="tv-toolbar-group tv-top-nav-group" role="navigation" aria-label="Workspace Navigation">
           <button
             type="button"
-            class="tv-tool-btn ${!isOverviewActive && !isSettingsActive && !isForecastView ? 'active' : ''}"
+            class="tv-tool-btn ${!isOverviewActive && !isSettingsActive && !isStrategyActive && !isForecastView ? 'active' : ''}"
             data-action="set-workspace-view"
             data-view="chart"
             title="${chartNavLabel}"
@@ -298,6 +303,25 @@ export function renderTopHeaderBar(activeTab, i18n) {
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
             <span>${forecastNavLabel}</span>
+          </button>
+          <button
+            type="button"
+            class="tv-tool-btn ${isStrategyActive ? 'active' : ''}"
+            data-action="open-modal"
+            data-modal="strategy-lab"
+            title="${strategyNavTitle}"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+            <span>${strategyNavLabel}</span>
+          </button>
+          <button
+            type="button"
+            class="tv-tool-btn ${isOverviewActive ? 'active' : ''}"
+            data-action="open-active-symbol-overview"
+            title="${i18n.t('symbol_overview_seasonals') || performanceNavLabel}"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+            <span>${performanceNavLabel}</span>
           </button>
           <button
             type="button"
@@ -752,6 +776,21 @@ export function renderIndicatorsModal(activeTab, i18n) {
               </div>
             </div>
           </div>
+          <div class="card-subtle" style="padding: 8px 11px; opacity: 0.68; border-style: dashed;">
+            <div class="row-between" style="gap: 8px; flex-wrap: wrap;">
+              <div>
+                <div style="font-size: 12px; font-weight: 700; color: var(--text-muted);">
+                  ${isFa ? 'Chronos-2 (amazon/chronos-2) — موتور مستقل غیرفعال' : 'Chronos-2 (amazon/chronos-2) — Inactive Preserved Engine'}
+                </div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                  ${isFa ? 'به‌علت غیرفعال بودن exec/Python روی هاست اشتراکی، این موتور در حالت رزرو و غیرفعال نگهداری شده است.' : 'Preserved inactive for future architecture (requires Python/PyTorch host).'}
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm" disabled aria-disabled="true" style="cursor: not-allowed;">
+                ${isFa ? 'غیرفعال' : 'Disabled'}
+              </button>
+            </div>
+          </div>
           `
               : ''
           }
@@ -812,6 +851,7 @@ export function renderIndicatorsModal(activeTab, i18n) {
             isFa ? '۳. سطوح کلیدی، پیوت و پروفایل حجم (Levels, Pivots & VRVP)' : '3. Key Levels, Pivots & Volume Profile',
             isFa ? 'تگ‌های راست‌چین ضدتداخل با رنگ‌های متمایز' : 'Right-docked non-overlapping level tags with customizable colors'
           )}
+          ${renderToggleRow('vwap', pal.vwap, 'Session VWAP', isFa ? 'میانگین قیمت وزنی حجم (خط‌چین طلایی تراز سشن روزانه UTC)' : 'Session-Anchored Volume Weighted Average Price', activeTab.showVwap, 'toggle-vwap', '╌╌')}
           ${renderToggleRow('pivotPoints', pal.pivotP, 'Pivot Points (Standard / Fibonacci / Camarilla / Woodie)', isFa ? 'سطوح پیوت چندحالته (P, R1..R4, S1..S4) با برچسب‌های ضدتداخل' : 'Multi-variant Pivot Points (P, R1..R4, S1..S4) with collision-free right-edge badges', activeTab.showPivotPoints, 'toggle-pivot-points', 'P/R/S')}
           <div class="card-subtle" style="padding: 8px 10px; margin-top: -3px; border-top: 1px dashed var(--border);">
             <div class="row-between" style="font-size: 11.5px; flex-wrap: wrap; gap: 6px;">
@@ -828,6 +868,7 @@ export function renderIndicatorsModal(activeTab, i18n) {
             </div>
           </div>
           ${renderToggleRow('srZones', '#10B981', isFa ? 'نواحی حمایت و مقاومت (S/R Zones — ≥۲ برخورد)' : 'Support & Resistance Zones (≥2 Touches)', isFa ? 'خوشه‌بندی سوئینگ‌های علّی با ردشدگی شدو و وضعیت فعال/شکست/ریتست' : 'Causal swing clusters with wick rejections & Active/Broken/Retested status', activeTab.showSrZones, 'toggle-sr-zones', 'S/R')}
+          ${renderToggleRow('volumeProfile', pal.vrvpPoc, 'Volume Profile (VRVP — POC / VAH / VAL)', isFa ? 'پروفایل حجم محدوده با هیستوگرام فیروزه‌ای و خط POC' : 'Visible Range Volume Profile histogram with Point of Control & 70% Value Area', activeTab.showVolumeProfile, 'toggle-volume-profile', '▋POC')}
           `
               : ''
           }
@@ -857,6 +898,7 @@ export function renderIndicatorsModal(activeTab, i18n) {
               { key: 'ichimokuChikou', color: pal.ichimokuChikou, label: 'Chikou Span' },
             ])}
           </div>
+          ${renderToggleRow('overlayMacd', pal.overlayMacd, isFa ? 'MACD Classic (روی چارت اصلی — Overlay)' : 'MACD Classic (Main Chart Overlay)', isFa ? 'مکدی کلاسیک (۱۲، ۲۶، ۹) مستقیماً روی چارت قیمت' : 'Render Classic MACD directly overlaid on the main price canvas', activeTab.showOverlayMacd, 'toggle-overlay-macd', '∿')}
 
           ${renderSectionHeader(
             isFa ? '۵. ساختار بازار و سشن‌ها (SMC & Session Killzones)' : '5. Smart Money Concepts (SMC) & Killzones',
@@ -932,6 +974,7 @@ export function renderIndicatorsModal(activeTab, i18n) {
             ])}
           </div>
           ${renderToggleRow('candlePatterns', '#F59E0B', isFa ? 'الگوهای کندلی قطعی (Candlestick Patterns)' : 'Candlestick Patterns (Price Action)', isFa ? 'تشخیص قطعی Hammer، Shooting Star، Engulfing، Pin Bar و Doji روی کندل واقعی' : 'Deterministic Hammer, Shooting Star, Engulfing, Pin Bar & Doji markers anchored to real candles', activeTab.showCandlePatterns, 'toggle-candle-patterns', '▲▼')}
+          ${renderToggleRow('killzones', pal.killzones, isFa ? 'Trading Killzones (Asia / London / NY)' : 'Session Killzones (Asia / London / NY Overlap)', isFa ? 'نوارهای زمانی سشن‌های آسیا، لندن، نیویورک و همپوشانی (UTC)' : 'UTC session background bands (Asia 00-09, London 07-16, NY 13-22)', activeTab.showKillzones, 'toggle-killzones', '▒▒')}
           `
               : ''
           }

@@ -1,16 +1,16 @@
-import { TechnicalAnalysisCore } from '../algorithms/technicalAnalysisCore.js?v=1.47.42';
-import { TechnicalIndicators } from '../algorithms/technicalIndicators.js?v=1.47.42';
+import { TechnicalAnalysisCore } from '../algorithms/technicalAnalysisCore.js?v=1.47.43';
+import { TechnicalIndicators } from '../algorithms/technicalIndicators.js?v=1.47.43';
 import {
   SIGNAL_CONTRACT_VERSION,
   MINIMUM_REQUIRED_RR,
   enforceMinimumRequiredRR,
   buildCausalStructureAtIndex,
   evaluateRiskRewardTradePlan,
-} from './riskRewardEngine.js?v=1.47.42';
+} from './riskRewardEngine.js?v=1.47.43';
 import {
   CLASSICAL_STRATEGY_REGISTRY,
   GENERATOR_EVALUATORS,
-} from './classicalGenerators.js?v=1.47.42';
+} from './classicalGenerators.js?v=1.47.43';
 
 /**
  * Signal Engine Coordinator (`signal-gen/1.0`)

@@ -2,7 +2,7 @@ import {
   state,
   escapeHtml,
   getCachedOrAggregatedCandles,
-} from '../core/store.js?v=1.47.42';
+} from '../core/store.js?v=1.47.43';
 import {
   StrategySimulator,
   STRATEGY_PRESETS,
@@ -12,7 +12,7 @@ import {
   enforceMinimumRequiredRR,
   SignalBacktester,
   evaluateForecastStrategyBridge,
-} from '../algorithms/strategySimulator.js?v=1.47.42';
+} from '../algorithms/strategySimulator.js?v=1.47.43';
 
 // Lightweight runtime lookup for one-click "Show on Chart" without serializing large objects into HTML attributes
 const _latestRenderedSignalsById = new Map();

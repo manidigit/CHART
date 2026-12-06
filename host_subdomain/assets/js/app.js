@@ -1,4 +1,4 @@
-import { I18nManager } from './core/i18n.js?v=1.47.42';
+import { I18nManager } from './core/i18n.js?v=1.47.43';
 import {
   state,
   PROVIDER_METHODS_CATALOG,
@@ -44,7 +44,7 @@ import {
   invalidateTabStructuralForecastIfStale,
   reconcileTabStructuralForecastOnRender,
   isCandleKeyHydratedFromServer,
-} from './core/store.js?v=1.47.42';
+} from './core/store.js?v=1.47.43';
 import {
   syncServerAuthStatus,
   fetchSystemStatus,
@@ -73,34 +73,34 @@ import {
   updateAdminUser,
   revokeAdminUserSessions,
   deleteAdminUser,
-} from './services/apiService.js?v=1.47.42';
-import { requestStructuralForecastForTab } from './services/structuralForecastService.js?v=1.47.42';
-import { computeStructuralForecast } from './algorithms/structuralForecastEngine.js?v=1.47.42';
-import { PriceFormatter } from './algorithms/priceFormatter.js?v=1.47.42';
-import { GapDetector } from './algorithms/gapDetector.js?v=1.47.42';
-import { DrawingGeometry, PHASE2_DRAWING_TOOLS } from './algorithms/drawingGeometry.js?v=1.47.42';
-import { parseHistoricalBytes, isImageBytesOrFilename } from './algorithms/candleImport.js?v=1.47.42';
-import { renderCandlestickCanvas } from './components/chartRenderer.js?v=1.47.42';
-import { renderLoginScreen } from './views/loginView.js?v=1.47.42';
+} from './services/apiService.js?v=1.47.43';
+import { requestStructuralForecastForTab } from './services/structuralForecastService.js?v=1.47.43';
+import { computeStructuralForecast } from './algorithms/structuralForecastEngine.js?v=1.47.43';
+import { PriceFormatter } from './algorithms/priceFormatter.js?v=1.47.43';
+import { GapDetector } from './algorithms/gapDetector.js?v=1.47.43';
+import { DrawingGeometry, PHASE2_DRAWING_TOOLS } from './algorithms/drawingGeometry.js?v=1.47.43';
+import { parseHistoricalBytes, isImageBytesOrFilename } from './algorithms/candleImport.js?v=1.47.43';
+import { renderCandlestickCanvas } from './components/chartRenderer.js?v=1.47.43';
+import { renderLoginScreen } from './views/loginView.js?v=1.47.43';
 import {
   renderTopHeaderBar,
   renderBottomChartBar,
   renderIndicatorsModal,
-} from './views/headerView.js?v=1.47.42';
-import { renderObjectTreeModal } from './views/objectTreeView.js?v=1.47.42';
-import { renderLeftToolRail, renderMobileBottomSheet } from './views/toolRailView.js?v=1.47.42';
+} from './views/headerView.js?v=1.47.43';
+import { renderObjectTreeModal } from './views/objectTreeView.js?v=1.47.43';
+import { renderLeftToolRail, renderMobileBottomSheet } from './views/toolRailView.js?v=1.47.43';
 import {
   renderRightSplitPanel,
   renderSymbolOverviewModal,
   renderSymbolBadge,
-} from './views/watchlistView.js?v=1.47.42';
-import { renderSettingsModal } from './views/settingsView.js?v=1.47.42';
-import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.42';
-import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.42';
-import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.42';
-import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.42';
-import { defaultForecastLedger } from './forecast/forecastLedger.js?v=1.47.42';
-import { computeSmcPrediction } from './forecast/smcPredictionEngine.js?v=1.47.42';
+} from './views/watchlistView.js?v=1.47.43';
+import { renderSettingsModal } from './views/settingsView.js?v=1.47.43';
+import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.43';
+import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.43';
+import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.43';
+import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.43';
+import { defaultForecastLedger } from './forecast/forecastLedger.js?v=1.47.43';
+import { computeSmcPrediction } from './forecast/smcPredictionEngine.js?v=1.47.43';
 
 const i18n = new I18nManager();
 let forecastReplayPlaybackIntervalId = null;
@@ -1039,7 +1039,7 @@ function renderSimpleForecast(activeTab, isFa, choices) {
         <strong class="ltr-num">${escapeHtml(activeTab?.symbolCode || '')} · ${escapeHtml(activeTab?.timeframe || '')}</strong>
         <label style="display:grid;gap:4px">${label('مدل','Model')}
           <select data-action="set-simple-forecast-model" aria-label="${label('مدل','Model')}" ${forecastSessionStage ? 'disabled' : ''}>
-            <option value="all">${label('مقایسه سه مدل','Compare three models')}</option>
+            <option value="all">${label('مقایسه مدل‌های فعال','Compare enabled models')}</option>
             ${choices.map(({id,name}) => `<option value="${escapeHtml(id)}" ${id === selectedModel ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}
           </select>
         </label>
@@ -1484,6 +1484,8 @@ export function renderApp() {
       }
     });
 
+    const existingArchive = root.querySelector('[data-forecast-session-archive][data-archive-mounted]');
+    const archiveViewKey = `${i18n.getCurrentLanguage()}:${state.isDarkTheme}`;
     root.innerHTML = `
       <div class="tv-app-shell ${state.isFullscreen ? 'is-fullscreen' : ''} ${isForecastWorkspace ? 'is-forecast-view' : ''}">
         ${renderTopHeaderBar(activeTab, i18n)}
@@ -1577,7 +1579,14 @@ export function renderApp() {
           isFa: i18n.getCurrentLanguage() === 'fa', compact: true,
         });
       }
-      mountForecastSessionArchive(document.querySelector('[data-forecast-session-archive]'), {
+      let archive = root.querySelector('[data-forecast-session-archive]');
+      const archiveKey = `${archiveViewKey}:${simpleForecast}`;
+      if (archive && existingArchive?.dataset.archiveKey === archiveKey) {
+        archive.replaceWith(existingArchive);
+        archive = existingArchive;
+      }
+      if (archive) archive.dataset.archiveKey = archiveKey;
+      mountForecastSessionArchive(archive, {
         isFa: i18n.getCurrentLanguage() === 'fa', isDark: studioIsDark,
         readArchive: readForecastArchive, readCandles: readForecastSessionCandles, compact: simpleForecast,
       });
@@ -5220,6 +5229,7 @@ async function bootstrap() {
   window.__CI_APP_MOUNTED__ = true;
 
   const requestBackgroundRender = () => {
+    if (document.querySelector('[data-forecast-session-archive]')) return;
     // Never replace root.innerHTML while a user has any modal, mobile sheet, or form control open/focused
     if (
       state.activeModal ||
@@ -5247,7 +5257,7 @@ async function bootstrap() {
     refreshActiveChart(requestBackgroundRender).catch(() => {});
   }
   window.addEventListener('focus', () => {
-    if (state.isAuthenticated && !state.isSyncing) {
+    if (state.isAuthenticated && !state.isSyncing && state.activeWorkspaceView !== 'forecast') {
       refreshActiveChart(requestBackgroundRender).catch(() => {});
     }
   });
