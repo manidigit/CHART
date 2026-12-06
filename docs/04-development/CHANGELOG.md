@@ -1,5 +1,9 @@
 # Changelog
 
+## Archive hotfix
+
+- Restore archive reads by matching the symbol and timeframe SQL placeholders to their bound parameters. Saved sessions are untouched.
+
 ## Web 1.47.43
 
 - Forecast archive now filters all stored sessions by symbol and timeframe, with readable rows and pagination.

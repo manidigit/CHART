@@ -6452,5 +6452,11 @@ test('forecast archive preserves mounted details and filters stored sessions bef
   assert.match(mount, /if \(command === 'back'\) \{\s+showList\(\)/);
   assert.doesNotMatch(mount, /actual\.click\(\)/);
   assert.match(api, /\$list->execute\(\[\$username, \$symbol, \$symbol, \$timeframe, \$timeframe, \$query\]\)/);
-  assert.match(api, /ORDER BY created_at_utc DESC, session_id DESC LIMIT 21 OFFSET/);
+  const listQuery = api.match(/\$list = \$pdo->prepare\(([\s\S]*?)\n\s*\);/)?.[1];
+  const parameters = api.match(/\$list->execute\(\[([^\]]+)\]\)/)?.[1];
+  assert.ok(listQuery && parameters, 'archive SQL and its bound parameters must both exist');
+  assert.equal((listQuery.match(/\?/g) || []).length, parameters.split(',').length);
+  assert.match(listQuery, /UPPER\(JSON_UNQUOTE\(JSON_EXTRACT\(session_json, '\$\.symbol'\)\)\) = \?/);
+  assert.match(listQuery, /UPPER\(JSON_UNQUOTE\(JSON_EXTRACT\(session_json, '\$\.timeframe'\)\)\) = \?/);
+  assert.match(listQuery, /ORDER BY created_at_utc DESC, session_id DESC LIMIT 21 OFFSET/);
 });

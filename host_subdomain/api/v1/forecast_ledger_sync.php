@@ -229,6 +229,8 @@ if ($isSessionRequest) {
             $list = $pdo->prepare(
                 "SELECT JSON_REMOVE(session_json, '$.snapshot', '$.runs') AS summary
                  FROM prediction_forecast_sessions WHERE username = ?
+                 AND (? = '' OR UPPER(JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.symbol'))) = ?)
+                 AND (? = '' OR UPPER(JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.timeframe'))) = ?)
                  AND LOCATE(LOWER(?), LOWER(CONCAT_WS(' ',
                      JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.symbol')),
                      JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.timeframe')),
