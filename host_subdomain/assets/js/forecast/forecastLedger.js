@@ -7,10 +7,10 @@ import {
   canonicalJson,
   canonicalJsonV1Legacy,
   sha256Hex,
-} from './forecastContract.js?v=1.47.43';
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.43';
-import { safeLocalStorageSet } from '../core/store.js?v=1.47.43';
-import { evaluatePathQualityVector, MARKET_CONTEXT_ENGINE_VERSION } from './marketContextEngine.js?v=1.47.43';
+} from './forecastContract.js?v=1.47.44';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.44';
+import { safeLocalStorageSet } from '../core/store.js?v=1.47.44';
+import { evaluatePathQualityVector, MARKET_CONTEXT_ENGINE_VERSION } from './marketContextEngine.js?v=1.47.44';
 
 const LEDGER_STORAGE_KEY = 'ci_forecast_ledger_v1';
 const LIFECYCLE_STORAGE_KEY = 'ci_forecast_lifecycle_v1';

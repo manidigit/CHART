@@ -86,7 +86,7 @@ if ($pdo !== null) {
 }
 
 $sessionAction = (string) ($_GET['action'] ?? '');
-$isSessionRequest = in_array($sessionAction, ['save_session', 'get_session', 'list_sessions'], true);
+$isSessionRequest = in_array($sessionAction, ['save_session', 'get_session', 'list_sessions', 'model_performance'], true);
 $rawBody = $isSessionRequest
     ? file_get_contents('php://input', false, null, 0, 4 * 1024 * 1024 + 1)
     : file_get_contents('php://input');
@@ -165,7 +165,7 @@ if ($isSessionRequest) {
     }
     $session = $payload['session'] ?? null;
     $sessionId = $method === 'POST' ? ($session['sessionId'] ?? null) : ($_GET['id'] ?? null);
-    if ($sessionAction !== 'list_sessions' && (!is_string($sessionId) || !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/', $sessionId))) {
+    if (in_array($sessionAction, ['save_session', 'get_session'], true) && (!is_string($sessionId) || !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/', $sessionId))) {
         ApiEnvelope::sendError('INVALID_SESSION_ID', 'error_invalid_parameters', 400);
     }
     if ($method === 'POST') {
@@ -209,6 +209,22 @@ if ($isSessionRequest) {
             PRIMARY KEY (username, session_id),
             INDEX idx_forecast_session_user_date (username, created_at_utc)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        if ($sessionAction === 'model_performance') {
+            $symbol = strtoupper(trim((string) ($_GET['symbol'] ?? '')));
+            $timeframe = strtoupper(trim((string) ($_GET['timeframe'] ?? '')));
+            $horizon = (int) ($_GET['horizon'] ?? 0);
+            $limit = (int) ($_GET['limit'] ?? 50);
+            if (!preg_match('/\A[A-Z0-9._:-]{1,64}\z/', $symbol) ||
+                !in_array($timeframe, ['M15', 'M30', 'H1', 'H4', 'D1', 'W1'], true) ||
+                $horizon < 1 || $horizon > 120 || !in_array($limit, [50, 100], true)) {
+                ApiEnvelope::sendError('INVALID_PERFORMANCE_FILTERS', 'error_invalid_parameters', 400);
+            }
+            require_once __DIR__ . '/algorithms/ForecastModelPerformance.php';
+            ApiEnvelope::sendSuccess(
+                ci_forecast_model_performance($pdo, $username, $symbol, $timeframe, $horizon, $limit),
+                'status_forecast_ledger_synced'
+            );
+        }
         if ($sessionAction === 'list_sessions') {
             $page = max(0, min(100000, (int) ($_GET['page'] ?? 0)));
             $offset = $page * 20;

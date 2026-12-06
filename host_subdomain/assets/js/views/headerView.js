@@ -1,12 +1,12 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.43';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.44';
 import {
   state,
   escapeHtml,
   getIndicatorColorPalette,
   UNIVERSAL_COLOR_PALETTE,
   DEFAULT_INDICATOR_COLORS,
-} from '../core/store.js?v=1.47.43';
-import { renderSymbolBadge } from './watchlistView.js?v=1.47.43';
+} from '../core/store.js?v=1.47.44';
+import { renderSymbolBadge } from './watchlistView.js?v=1.47.44';
 
 export function renderTopHeaderBar(activeTab, i18n) {
   const sym = activeTab

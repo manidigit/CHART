@@ -1,4 +1,4 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.43';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.44';
 import {
   RENDER_MODES,
   FORECAST_STATUS,
@@ -17,21 +17,21 @@ import {
   canonicalJson,
   sha256Hex,
   resolveCalendarSpec,
-} from '../forecast/forecastContract.js?v=1.47.43';
-import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.43';
-import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.43';
-import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.43';
-import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.43';
-import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.43';
+} from '../forecast/forecastContract.js?v=1.47.44';
+import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.44';
+import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.44';
+import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.44';
+import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.44';
+import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.44';
 import {
   evaluatePathQualityVector,
   extractTrajectoryBehavioralEvents,
   buildBehaviorScenarioContract,
-} from '../forecast/marketContextEngine.js?v=1.47.43';
-import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.43';
-import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.43';
+} from '../forecast/marketContextEngine.js?v=1.47.44';
+import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.44';
+import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.44';
 
-import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.43';
+import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.44';
 
 const MODEL_OVERLAY_COLORS = {
   structural_wave_js: '#8B5CF6',
@@ -1009,6 +1009,11 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
         <button type="submit" class="btn">${label('جستجو', 'Search')}</button>
       </form>
       <div class="ci-session-actions">
+        <label>${label('افق (کندل)', 'Horizon (bars)')} <input name="performanceHorizon" type="number" min="1" max="120" value="30"></label>
+        <label>${label('تعداد نوبت', 'Sessions')} <select name="performanceLimit"><option value="50">50</option><option value="100">100</option></select></label>
+        <button type="button" class="btn" data-session-command="performance">${label('کارنامهٔ مدل‌ها', 'Model performance')}</button>
+      </div>
+      <div class="ci-session-actions">
         <button type="button" class="btn" data-session-command="back" hidden>${label('بازگشت به فهرست', 'Back to results')}</button>
         <button type="button" class="btn" data-session-command="actual" hidden>${label('دریافت کندل‌های واقعی', 'Load actual candles')}</button>
       </div>
@@ -1086,6 +1091,43 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
     });
   }
 
+  function showPerformance(data) {
+    session = null;
+    observed = null;
+    pagination.hidden = true;
+    commandButton('back').hidden = false;
+    commandButton('back').dataset.sessionId = '';
+    commandButton('actual').hidden = true;
+    const percent = (value) => Number.isFinite(value) ? `${value.toFixed(2)}%` : '—';
+    const headings = [
+      label('رتبه', 'Rank'), label('مدل و نسخه', 'Model and version'), label('اجرای موفق', 'Successful runs'),
+      label('خطای قیمت ↓', 'Price error ↓'), label('جهت درست', 'Correct direction'),
+      label('پوشش بازه', 'Interval coverage'), label('عرض بازه', 'Interval width'),
+    ];
+    status.textContent = data.compared
+      ? label(`رتبه‌بندی روی ${data.compared} نوبت مشترک`, `Ranked on ${data.compared} shared sessions`)
+      : label('هنوز نوبت مشترک و کامل برای رتبه‌بندی وجود ندارد.', 'No complete shared sessions to rank yet.');
+    content.innerHTML = `
+      <h3>${escapeHtml(data.symbol)} · ${escapeHtml(data.timeframe)} · ${data.horizon} ${label('کندل', 'bars')} · TradingView</h3>
+      <p>${label(
+        `از ${data.examined} نوبت بررسی‌شده، ${data.unavailable} مورد کندل واقعی کامل نداشت، ${data.different} مورد مجموعه یا نسخهٔ مدل متفاوت داشت، ${data.incomplete} مورد اجرای کامل نداشت و ${data.duplicates} مورد مبدأ تکراری بود.`,
+        `Of ${data.examined} sessions checked, ${data.unavailable} lacked actual candles, ${data.different} used different model sets or versions, ${data.incomplete} had incomplete runs, and ${data.duplicates} repeated a forecast origin.`
+      )}</p>
+      ${data.models.length ? `
+        <p>${label('رتبه بر اساس میانگین خطای قیمت است. در خطای برابر، دقت جهت بالاتر رتبهٔ بهتری می‌گیرد.', 'Models rank by mean price error, with direction accuracy breaking ties.')}</p>
+        <div style="overflow-x:auto"><table class="ci-fc-table">
+          <thead><tr>${headings.map((item) => `<th scope="col">${item}</th>`).join('')}</tr></thead>
+          <tbody>${data.models.map((model, index) => {
+            const previous = data.models[index - 1];
+            const tied = previous && model.errorPct === previous.errorPct && model.directionPct === previous.directionPct;
+            return `<tr><td>${data.compared ? tied ? '=' : index + 1 : '—'}</td>
+              <th scope="row">${escapeHtml(model.name)} ${escapeHtml(model.version || '')}</th><td>${model.executionCount}</td>
+              <td>${percent(model.errorPct)}</td><td>${percent(model.directionPct)}</td>
+              <td>${percent(model.coveragePct)}</td><td>${percent(model.widthPct)}</td></tr>`;
+          }).join('')}</tbody>
+        </table></div>` : ''}`;
+  }
+
   async function run(command, sessionId) {
     request?.abort();
     request = null;
@@ -1099,7 +1141,20 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
     const current = () => container.isConnected && request === controller;
     status.textContent = label('در حال بارگیری…', 'Loading…');
     try {
-      if (command === 'open') {
+      if (command === 'performance') {
+        const { symbol, timeframe } = filters();
+        const horizonInput = container.querySelector('[name="performanceHorizon"]');
+        if (!symbol || !timeframe || !horizonInput.checkValidity() || !horizonInput.value) {
+          status.textContent = label('نماد، تایم‌فریم و افق را انتخاب کن.', 'Choose a symbol, timeframe, and horizon.');
+          return;
+        }
+        const data = await readArchive('model_performance', {
+          symbol, timeframe, horizon: horizonInput.value,
+          limit: container.querySelector('[name="performanceLimit"]').value,
+        }, controller.signal);
+        if (!current()) return;
+        showPerformance(data);
+      } else if (command === 'open') {
         const data = await readArchive('get_session', { id: sessionId }, controller.signal);
         if (!current()) return;
         session = data.session;

@@ -9,8 +9,8 @@ import {
   PATH_SEMANTICS,
   PREFERRED_STRUCTURAL_MODELS,
   SELECTION_MODE,
-} from './forecastContract.js?v=1.47.43';
-import { resolveModelGovernance } from './modelRegistry.js?v=1.47.43';
+} from './forecastContract.js?v=1.47.44';
+import { resolveModelGovernance } from './modelRegistry.js?v=1.47.44';
 
 /**
  * Centralized Forecast Decision & Evidence Layer (Master Plan §6).

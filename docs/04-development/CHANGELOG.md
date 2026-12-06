@@ -1,5 +1,9 @@
 # Changelog
 
+## Web 1.47.44
+
+- Forecast Archive adds per-series model performance over the latest 50 or 100 saved runs at a selected horizon. The ranking compares model versions on shared, completed forecast origins and reports price error, direction, interval coverage and width. Scores are computed from archived forecasts and closed TradingView candles in MariaDB.
+
 ## Archive hotfix
 
 - Restore archive reads by matching the symbol and timeframe SQL placeholders to their bound parameters. Saved sessions are untouched.
