@@ -4,9 +4,9 @@ import {
   escapeHtml,
   getInstrumentSpec,
   normalizeHexForWeb,
-} from '../core/store.js?v=1.47.42';
-import { renderSymbolBadge, getSymbolCategoryKey, getShortCategoryLabel } from './watchlistView.js?v=1.47.42';
-import { renderAdminUsersCard } from './adminUsersView.js?v=1.47.42';
+} from '../core/store.js?v=1.47.43';
+import { renderSymbolBadge, getSymbolCategoryKey, getShortCategoryLabel } from './watchlistView.js?v=1.47.43';
+import { renderAdminUsersCard } from './adminUsersView.js?v=1.47.43';
 
 export function renderLanguageThemeBar(i18n) {
   const isFa = i18n.getCurrentLanguage() === 'fa';

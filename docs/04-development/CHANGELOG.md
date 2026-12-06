@@ -1,5 +1,11 @@
 # Changelog
 
+## Web 1.47.43
+
+- Forecast archive now filters all stored sessions by symbol and timeframe, with readable rows and pagination.
+- Opening an archived forecast keeps the selected record visible. Back returns to the same results. Actual candles load on request.
+
+
 ## دامنه نسخه وب 1.47.42
 
 - TradingView تنها فید فعال کندل است. درخواست منابع قدیمی فقط آرشیو همان سری را می‌خواند. شناسه سری و تاریخچه ذخیره‌شده حفظ شده‌اند.

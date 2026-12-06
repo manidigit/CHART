@@ -1,5 +1,5 @@
-import { PriceFormatter } from './priceFormatter.js?v=1.47.42';
-import { TimeframeAggregator } from './timeframeAggregator.js?v=1.47.42';
+import { PriceFormatter } from './priceFormatter.js?v=1.47.43';
+import { TimeframeAggregator } from './timeframeAggregator.js?v=1.47.43';
 
 export const TechnicalIndicators = {
   computeSma(candles = [], period = 20) {

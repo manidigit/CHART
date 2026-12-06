@@ -1,4 +1,4 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.42';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.43';
 import {
   RENDER_MODES,
   FORECAST_STATUS,
@@ -17,21 +17,21 @@ import {
   canonicalJson,
   sha256Hex,
   resolveCalendarSpec,
-} from '../forecast/forecastContract.js?v=1.47.42';
-import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.42';
-import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.42';
-import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.42';
-import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.42';
-import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.42';
+} from '../forecast/forecastContract.js?v=1.47.43';
+import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.43';
+import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.43';
+import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.43';
+import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.43';
+import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.43';
 import {
   evaluatePathQualityVector,
   extractTrajectoryBehavioralEvents,
   buildBehaviorScenarioContract,
-} from '../forecast/marketContextEngine.js?v=1.47.42';
-import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.42';
-import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.42';
+} from '../forecast/marketContextEngine.js?v=1.47.43';
+import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.43';
+import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.43';
 
-import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.42';
+import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.43';
 
 const MODEL_OVERLAY_COLORS = {
   structural_wave_js: '#8B5CF6',
@@ -984,38 +984,90 @@ export function alignForecastSessionActuals(session, candles, now = Date.now()) 
 }
 
 export function mountForecastSessionArchive(container, { isFa, isDark, readArchive, readCandles, compact = false }) {
-  if (!container) return;
+  if (!container || container.dataset.archiveMounted) return;
+  container.dataset.archiveMounted = 'true';
   const label = (fa, en) => isFa ? fa : en;
   let page = 0;
   let request = null;
   let session = null;
   let observed = null;
+  let listResult = null;
+  let appliedFilters = {};
+  const formatDate = (value) => {
+    const date = new Date(value);
+    return Number.isFinite(date.getTime())
+      ? new Intl.DateTimeFormat(isFa ? 'fa-IR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+      : String(value || '');
+  };
   container.innerHTML = `
-    <section class="ci-fc-card">
-      <h2>${label('جلسات پیش‌بینی', 'Forecast sessions')}</h2>
-      <label>${label('جستجوی نماد، بازه یا یادداشت', 'Find symbol, timeframe or note')} <input data-session-search maxlength="100"></label>
-      <button type="button" class="chip" data-session-command="list">${label('بارگیری جلسات', 'Load Sessions')}</button>
-      <button type="button" class="chip" data-session-command="previous" hidden>${label('قبل', 'Previous')}</button>
-      <button type="button" class="chip" data-session-command="next" hidden>${label('بعد', 'Next')}</button>
-      <button type="button" class="chip" data-session-command="actual" hidden>${label('به‌روزرسانی کندل‌های واقعی', 'Refresh Actual Candles')}</button>
-      <p data-session-status role="status"></p><div data-session-content></div>
+    <section class="ci-fc-card ci-session-archive">
+      <h2>${label('آرشیو پیش‌بینی‌ها', 'Forecast archive')}</h2>
+      <form class="ci-session-filters">
+        <label>${label('نماد', 'Symbol')} <select name="symbol"></select></label>
+        <label>${label('تایم‌فریم', 'Timeframe')} <select name="timeframe"></select></label>
+        <label>${label('جستجو در آرشیو', 'Search archive')} <input name="q" type="search" maxlength="100"></label>
+        <button type="submit" class="btn">${label('جستجو', 'Search')}</button>
+      </form>
+      <div class="ci-session-actions">
+        <button type="button" class="btn" data-session-command="back" hidden>${label('بازگشت به فهرست', 'Back to results')}</button>
+        <button type="button" class="btn" data-session-command="actual" hidden>${label('دریافت کندل‌های واقعی', 'Load actual candles')}</button>
+      </div>
+      <p data-session-status role="status"></p>
+      <div data-session-content></div>
+      <nav class="ci-session-actions" aria-label="${label('صفحات آرشیو', 'Archive pages')}" hidden>
+        <button type="button" class="btn" data-session-command="previous">${label('قبلی', 'Previous')}</button>
+        <span data-session-page></span>
+        <button type="button" class="btn" data-session-command="next">${label('بعدی', 'Next')}</button>
+      </nav>
     </section>`;
   const content = container.querySelector('[data-session-content]');
   const status = container.querySelector('[data-session-status]');
-  const previous = container.querySelector('[data-session-command="previous"]');
-  const next = container.querySelector('[data-session-command="next"]');
-  const actual = container.querySelector('[data-session-command="actual"]');
-  const list = container.querySelector('[data-session-command="list"]');
-  const search = container.querySelector('[data-session-search]');
-  search.addEventListener('keydown', (event) => { if (event.key === 'Enter') list.click(); });
+  const form = container.querySelector('form');
+  const pagination = container.querySelector('nav');
+  const commandButton = (command) => container.querySelector(`[data-session-command="${command}"]`);
+  const filters = () => ({
+    symbol: form.elements.symbol.value,
+    timeframe: form.elements.timeframe.value,
+    q: form.elements.q.value.trim(),
+  });
+  function setOptions(name, values, allLabel) {
+    const select = form.elements[name];
+    const selected = select.value;
+    select.replaceChildren(new Option(allLabel, ''), ...values.map((value) => new Option(value, value)));
+    if (values.includes(selected)) select.value = selected;
+  }
+  setOptions('symbol', [], label('همه نمادها', 'All symbols'));
+  setOptions('timeframe', [], label('همه تایم‌فریم‌ها', 'All timeframes'));
 
+  function showList() {
+    session = null;
+    observed = null;
+    form.hidden = false;
+    commandButton('back').hidden = true;
+    commandButton('actual').hidden = true;
+    const items = listResult?.sessions || [];
+    pagination.hidden = !items.length && page === 0;
+    commandButton('previous').disabled = page === 0;
+    commandButton('next').disabled = !listResult?.hasMore;
+    pagination.querySelector('[data-session-page]').textContent = label(`صفحه ${page + 1}`, `Page ${page + 1}`);
+    status.textContent = items.length ? '' : label('پیش‌بینی مطابق این فیلترها پیدا نشد.', 'No forecasts match these filters.');
+    content.innerHTML = items.length ? `
+      <ul class="ci-session-list">${items.map((item) => `
+        <li><button type="button" class="ci-session-row" data-session-command="open" data-session-id="${escapeHtml(item.sessionId)}">
+          <strong dir="ltr">${escapeHtml(item.symbol)}</strong>
+          <span dir="ltr">${escapeHtml(item.timeframe)}</span>
+          <span>${escapeHtml(String(item.horizonBars || '—'))} ${label('کندل', 'bars')}</span>
+          <time>${escapeHtml(formatDate(item.createdAtUtc))}</time>
+          ${item.note ? `<span class="ci-session-note">${escapeHtml(item.note)}</span>` : ''}
+        </button></li>`).join('')}</ul>` : '';
+  }
   function showSession() {
-    previous.hidden = true;
-    next.hidden = true;
-    actual.hidden = false;
-    list.textContent = label('بازگشت به جلسات', 'Back to Sessions');
-    content.innerHTML = `<h3>${escapeHtml(session.symbol)} · ${escapeHtml(session.timeframe)} · ${escapeHtml(String(session.horizonBars))}</h3>
-      <p>${escapeHtml(session.createdAtUtc)} · ${escapeHtml(session.note || '')}</p>
+    form.hidden = true;
+    pagination.hidden = true;
+    commandButton('back').hidden = false;
+    commandButton('actual').hidden = false;
+    content.innerHTML = `<h3>${escapeHtml(session.symbol)} · ${escapeHtml(session.timeframe)} · ${escapeHtml(String(session.horizonBars))} ${label('کندل', 'bars')}</h3>
+      <p>${escapeHtml(formatDate(session.createdAtUtc))}${session.note ? ` · ${escapeHtml(session.note)}` : ''}</p>
       <div data-session-chart></div>`;
     const descriptions = {
       PENDING: label('در انتظار کندل واقعی', 'Waiting for closed candles'),
@@ -1025,7 +1077,7 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
     };
     status.textContent = observed
       ? `${descriptions[observed.status]} · ${observed.count}/${session.horizonBars}`
-      : label('برای دریافت کندل‌های واقعی، به‌روزرسانی را بزنید.', 'Refresh to load actual candles.');
+      : '';
     mountForecastComparison(content.querySelector('[data-session-chart]'), {
       result: { modelTrajectories: session.runs, actualPoints: observed?.actualPoints,
         anchorClose: session.anchorClose, anchorOpenTimeUtcMs: session.anchorOpenTimeUtcMs },
@@ -1034,23 +1086,26 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
     });
   }
 
-  container.addEventListener('click', async (event) => {
-    const button = event.target.closest('button[data-session-command]');
-    if (!button) return;
-    const command = button.dataset.sessionCommand;
+  async function run(command, sessionId) {
     request?.abort();
+    request = null;
+    if (command === 'back') {
+      showList();
+      content.querySelector(`[data-session-id="${CSS.escape(sessionId || '')}"]`)?.focus();
+      return;
+    }
     const controller = new AbortController();
     request = controller;
     const current = () => container.isConnected && request === controller;
     status.textContent = label('در حال بارگیری…', 'Loading…');
     try {
       if (command === 'open') {
-        const data = await readArchive('get_session', { id: button.dataset.sessionId }, controller.signal);
+        const data = await readArchive('get_session', { id: sessionId }, controller.signal);
         if (!current()) return;
         session = data.session;
         observed = null;
+        commandButton('back').dataset.sessionId = sessionId;
         showSession();
-        if (compact) actual.click();
       } else if (command === 'actual' && session) {
         const candles = await readCandles(session, controller.signal);
         if (!current()) return;
@@ -1058,34 +1113,37 @@ export function mountForecastSessionArchive(container, { isFa, isDark, readArchi
         showSession();
       } else {
         const requestedPage = command === 'next' ? page + 1 : command === 'previous' ? Math.max(0, page - 1) : 0;
-        const data = await readArchive('list_sessions', { page: requestedPage, q: search.value.trim() }, controller.signal);
+        const requestedFilters = command === 'next' || command === 'previous' ? appliedFilters : filters();
+        const data = await readArchive('list_sessions', { page: requestedPage, ...requestedFilters }, controller.signal);
         if (!current()) return;
         page = requestedPage;
-        session = null;
-        observed = null;
-        previous.hidden = page === 0;
-        next.hidden = !data.hasMore;
-        actual.hidden = true;
-        list.textContent = label('به‌روزرسانی جلسات', 'Refresh Sessions');
-        status.textContent = data.sessions.length ? '' : label('جلسه‌ای ثبت نشده است.', 'No sessions yet.');
-        content.replaceChildren(...data.sessions.map((item) => {
-          const entry = document.createElement('button');
-          entry.type = 'button';
-          entry.className = 'chip';
-          entry.dataset.sessionCommand = 'open';
-          entry.dataset.sessionId = item.sessionId;
-          entry.textContent = [item.symbol, item.timeframe, item.createdAtUtc, item.note].filter(Boolean).join(' · ');
-          return entry;
-        }));
+        appliedFilters = requestedFilters;
+        listResult = data;
+        setOptions('symbol', data.filters?.symbols || [], label('همه نمادها', 'All symbols'));
+        setOptions('timeframe', data.filters?.timeframes || [], label('همه تایم‌فریم‌ها', 'All timeframes'));
+        showList();
       }
     } catch {
       if (current()) status.textContent = command === 'actual'
         ? label('کندل‌های واقعی در دسترس نیستند.', 'Actual candles are unavailable.')
         : label('بارگیری آرشیو انجام نشد.', 'Could not load the archive.');
     }
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run('list');
   });
-  list.click();
+  form.addEventListener('change', (event) => {
+    if (event.target.tagName === 'SELECT') run('list');
+  });
+  container.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-session-command]');
+    if (button) run(button.dataset.sessionCommand, button.dataset.sessionId);
+  });
+  run('list');
 }
+
 
 
 const PATH_SIMILARITY = Object.freeze({ version: '1', maxMaeAtr: 1, minDirectionPct: 65, minTurnPct: 50 });

@@ -213,6 +213,19 @@ if ($isSessionRequest) {
             $page = max(0, min(100000, (int) ($_GET['page'] ?? 0)));
             $offset = $page * 20;
             $query = substr(trim((string) ($_GET['q'] ?? '')), 0, 400);
+            $symbol = strtoupper(substr(trim((string) ($_GET['symbol'] ?? '')), 0, 64));
+            $timeframe = strtoupper(substr(trim((string) ($_GET['timeframe'] ?? '')), 0, 16));
+            $dimensions = $pdo->prepare(
+                "SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.symbol')) AS symbol,
+                    JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.timeframe')) AS timeframe
+                 FROM prediction_forecast_sessions WHERE username = ?"
+            );
+            $dimensions->execute([$username]);
+            $pairs = $dimensions->fetchAll(\PDO::FETCH_ASSOC);
+            $symbols = array_values(array_unique(array_filter(array_column($pairs, 'symbol'))));
+            $timeframes = array_values(array_unique(array_filter(array_column($pairs, 'timeframe'))));
+            sort($symbols, SORT_NATURAL);
+            sort($timeframes, SORT_NATURAL);
             $list = $pdo->prepare(
                 "SELECT JSON_REMOVE(session_json, '$.snapshot', '$.runs') AS summary
                  FROM prediction_forecast_sessions WHERE username = ?
@@ -223,13 +236,14 @@ if ($isSessionRequest) {
                  ))) > 0
                  ORDER BY created_at_utc DESC, session_id DESC LIMIT 21 OFFSET " . $offset
             );
-            $list->execute([$username, $query]);
+            $list->execute([$username, $symbol, $symbol, $timeframe, $timeframe, $query]);
             $rows = $list->fetchAll(\PDO::FETCH_COLUMN);
             ApiEnvelope::sendSuccess([
                 'sessions' => array_map(static function ($row) {
                     return json_decode($row, true, 512, JSON_THROW_ON_ERROR);
                 }, array_slice($rows, 0, 20)),
                 'hasMore' => count($rows) > 20,
+                'filters' => ['symbols' => $symbols, 'timeframes' => $timeframes],
             ], 'status_forecast_ledger_synced');
         }
         if ($method === 'POST') {

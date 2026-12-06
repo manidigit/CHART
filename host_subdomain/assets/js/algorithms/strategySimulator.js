@@ -1,23 +1,23 @@
-import { TechnicalAnalysisCore } from './technicalAnalysisCore.js?v=1.47.42';
-import { TechnicalIndicators } from './technicalIndicators.js?v=1.47.42';
+import { TechnicalAnalysisCore } from './technicalAnalysisCore.js?v=1.47.43';
+import { TechnicalIndicators } from './technicalIndicators.js?v=1.47.43';
 import {
   MINIMUM_REQUIRED_RR,
   enforceMinimumRequiredRR,
   evaluateRiskRewardTradePlan,
   calculateInstrumentPositionSizing,
-} from '../strategy/riskRewardEngine.js?v=1.47.42';
-import { CLASSICAL_STRATEGY_REGISTRY } from '../strategy/classicalGenerators.js?v=1.47.42';
-import { SignalEngine } from '../strategy/signalEngine.js?v=1.47.42';
+} from '../strategy/riskRewardEngine.js?v=1.47.43';
+import { CLASSICAL_STRATEGY_REGISTRY } from '../strategy/classicalGenerators.js?v=1.47.43';
+import { SignalEngine } from '../strategy/signalEngine.js?v=1.47.43';
 import {
   SignalBacktester,
   runClassicalStrategyBacktest,
   compareAllClassicalStrategies,
-} from '../strategy/signalBacktester.js?v=1.47.42';
+} from '../strategy/signalBacktester.js?v=1.47.43';
 import {
   FORECAST_STRATEGY_BRIDGE_VERSION,
   BRIDGE_REJECTION_CODE,
   evaluateForecastStrategyBridge,
-} from '../strategy/forecastStrategyBridge.js?v=1.47.42';
+} from '../strategy/forecastStrategyBridge.js?v=1.47.43';
 
 /**
  * Phase 6 — Offline Trading Strategy Simulator (Web ES Module)
