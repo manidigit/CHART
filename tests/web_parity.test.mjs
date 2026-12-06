@@ -21,8 +21,7 @@ test('FORECAST-MIGRATION-UI-01: Unified Forecast Studio omits shelved engines an
     assert.match(appSource, /renderLedgerPanel\(Number\(activeTab\?\.decimals \|\| 2\), isFa\)/);
     assert.match(appSource, /usesNativeEvaluation\s*=\s*selected === 'structural' && isNativeModelSelected/);
     assert.match(appSource, /id: 'ensemble', name: 'Calibrated Ensemble \(V2\)'/);
-    // These are disclosure-only labels, not executable selection controls.
-    assert.match(appSource, /<span class="chip" aria-disabled="true"/);
+    assert.doesNotMatch(appSource, /<span class="chip" aria-disabled="true"/);
     assert.doesNotMatch(appSource, /Legacy · Forecast Studio/);
 });
 

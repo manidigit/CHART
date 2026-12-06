@@ -1031,6 +1031,7 @@ function renderSimpleForecast(activeTab, isFa, choices) {
   const session = recent?.symbol === activeTab?.symbolCode && recent?.timeframe === activeTab?.timeframe &&
     recent?.provider === (activeTab?.provider || 'tvdatafeed') ? recent : null;
   const selectedModel = state.chartPreferences.forecastSimpleModel || 'all';
+  const unit = { D1: label('روز معاملاتی','daily bars'), W1: label('هفته','weeks'), H4: label('کندل ۴ ساعته','4-hour bars') }[activeTab?.timeframe];
   const horizon = Number(state.chartPreferences.forecastSimpleHorizon || 15);
   return `
     <section class="ci-forecast-studio" data-forecast-simple>
@@ -1044,7 +1045,7 @@ function renderSimpleForecast(activeTab, isFa, choices) {
         </label>
         <label style="display:grid;gap:4px">${label('چند کندل جلوتر؟','Candles ahead')}
           <select data-action="set-simple-forecast-horizon" ${forecastSessionStage ? 'disabled' : ''}>
-            ${[15,30,60].map((n) => `<option value="${n}" ${n === horizon ? 'selected' : ''}>${n}</option>`).join('')}
+            ${[15,30,60].map((n) => `<option value="${n}" ${n === horizon ? 'selected' : ''}>${n}${unit ? ` ${unit}` : ''}</option>`).join('')}
           </select>
         </label>
         <button type="button" class="btn btn-primary" data-action="run-save-forecast-session" ${!activeTab || forecastSessionStage || pendingForecastSession ? 'disabled' : ''}>${label('اجرا و ذخیره','Run & Save')}</button>
@@ -2634,7 +2635,7 @@ function bindSettingsForms() {
         return;
       }
       if (!state.symbols.some((s) => s.symbolCode === code)) {
-        const initTf = 'M15';
+        const initTf = 'D1';
         state.symbols.push({
           symbolCode: code,
           customTitle: title || code,
@@ -2756,10 +2757,10 @@ document.addEventListener('click', async (e) => {
     state.settingsTab = el.getAttribute('data-tab') || 'sources';
     state.statusBannerKey = '';
     renderApp();
-    if (state.settingsTab === 'sync') {
-      Promise.all([fetchSystemStatus(), fetchImportBatches()]).then(() => renderApp()).catch(() => {});
-    } else if (state.settingsTab === 'account' && (state.userRole === 'owner' || state.userRole === 'admin')) {
-      fetchAdminUsers().then(() => renderApp()).catch(() => {});
+    if (state.settingsTab === 'sources') {
+      const tasks = [fetchSystemStatus(), fetchImportBatches()];
+      if (state.userRole === 'owner' || state.userRole === 'admin') tasks.push(fetchAdminUsers());
+      Promise.allSettled(tasks).then(() => renderApp());
     }
   } else if (action === 'refresh-import-batches') {
     await fetchImportBatches();

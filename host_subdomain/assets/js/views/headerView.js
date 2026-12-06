@@ -812,7 +812,6 @@ export function renderIndicatorsModal(activeTab, i18n) {
             isFa ? '۳. سطوح کلیدی، پیوت و پروفایل حجم (Levels, Pivots & VRVP)' : '3. Key Levels, Pivots & Volume Profile',
             isFa ? 'تگ‌های راست‌چین ضدتداخل با رنگ‌های متمایز' : 'Right-docked non-overlapping level tags with customizable colors'
           )}
-          ${renderToggleRow('vwap', pal.vwap, 'Session VWAP', isFa ? 'میانگین قیمت وزنی حجم (خط‌چین طلایی تراز سشن روزانه UTC)' : 'Session-Anchored Volume Weighted Average Price', activeTab.showVwap, 'toggle-vwap', '╌╌')}
           ${renderToggleRow('pivotPoints', pal.pivotP, 'Pivot Points (Standard / Fibonacci / Camarilla / Woodie)', isFa ? 'سطوح پیوت چندحالته (P, R1..R4, S1..S4) با برچسب‌های ضدتداخل' : 'Multi-variant Pivot Points (P, R1..R4, S1..S4) with collision-free right-edge badges', activeTab.showPivotPoints, 'toggle-pivot-points', 'P/R/S')}
           <div class="card-subtle" style="padding: 8px 10px; margin-top: -3px; border-top: 1px dashed var(--border);">
             <div class="row-between" style="font-size: 11.5px; flex-wrap: wrap; gap: 6px;">
@@ -829,7 +828,6 @@ export function renderIndicatorsModal(activeTab, i18n) {
             </div>
           </div>
           ${renderToggleRow('srZones', '#10B981', isFa ? 'نواحی حمایت و مقاومت (S/R Zones — ≥۲ برخورد)' : 'Support & Resistance Zones (≥2 Touches)', isFa ? 'خوشه‌بندی سوئینگ‌های علّی با ردشدگی شدو و وضعیت فعال/شکست/ریتست' : 'Causal swing clusters with wick rejections & Active/Broken/Retested status', activeTab.showSrZones, 'toggle-sr-zones', 'S/R')}
-          ${renderToggleRow('volumeProfile', pal.vrvpPoc, 'Volume Profile (VRVP — POC / VAH / VAL)', isFa ? 'پروفایل حجم محدوده با هیستوگرام فیروزه‌ای و خط POC' : 'Visible Range Volume Profile histogram with Point of Control & 70% Value Area', activeTab.showVolumeProfile, 'toggle-volume-profile', '▋POC')}
           `
               : ''
           }
@@ -859,7 +857,6 @@ export function renderIndicatorsModal(activeTab, i18n) {
               { key: 'ichimokuChikou', color: pal.ichimokuChikou, label: 'Chikou Span' },
             ])}
           </div>
-          ${renderToggleRow('overlayMacd', pal.overlayMacd, isFa ? 'MACD Classic (روی چارت اصلی — Overlay)' : 'MACD Classic (Main Chart Overlay)', isFa ? 'مکدی کلاسیک (۱۲، ۲۶، ۹) مستقیماً روی چارت قیمت' : 'Render Classic MACD directly overlaid on the main price canvas', activeTab.showOverlayMacd, 'toggle-overlay-macd', '∿')}
 
           ${renderSectionHeader(
             isFa ? '۵. ساختار بازار و سشن‌ها (SMC & Session Killzones)' : '5. Smart Money Concepts (SMC) & Killzones',
@@ -935,7 +932,6 @@ export function renderIndicatorsModal(activeTab, i18n) {
             ])}
           </div>
           ${renderToggleRow('candlePatterns', '#F59E0B', isFa ? 'الگوهای کندلی قطعی (Candlestick Patterns)' : 'Candlestick Patterns (Price Action)', isFa ? 'تشخیص قطعی Hammer، Shooting Star، Engulfing، Pin Bar و Doji روی کندل واقعی' : 'Deterministic Hammer, Shooting Star, Engulfing, Pin Bar & Doji markers anchored to real candles', activeTab.showCandlePatterns, 'toggle-candle-patterns', '▲▼')}
-          ${renderToggleRow('killzones', pal.killzones, isFa ? 'Trading Killzones (Asia / London / NY)' : 'Session Killzones (Asia / London / NY Overlap)', isFa ? 'نوارهای زمانی سشن‌های آسیا، لندن، نیویورک و همپوشانی (UTC)' : 'UTC session background bands (Asia 00-09, London 07-16, NY 13-22)', activeTab.showKillzones, 'toggle-killzones', '▒▒')}
           `
               : ''
           }
