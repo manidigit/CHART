@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Legacy forecast and lifecycle sync keeps the first stored record for each user and hash. Equivalent retries succeed, changed immutable data returns HTTP 409, and unavailable MariaDB returns HTTP 503 for writes. Existing file-backed history remains readable.
+
 - Classical web backtests now use `strategy-sim/2.1`. An open position exits at the raw opening price when the open crosses its stop or target. The configured costs still apply. Opening orders are evaluated before intrabar touches, which retain the conservative stop-first rule. Signals awaiting entry are discarded if the open has already crossed either exit level.
 
 ## Web 1.47.44

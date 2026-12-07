@@ -3,6 +3,21 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../host_subdomain/api/v1/algorithms/ForecastModelPerformance.php';
 
+require_once __DIR__ . '/../host_subdomain/api/v1/algorithms/LegacyForecastLedgerIdentity.php';
+
+$legacyRecord = ['forecastHash' => str_repeat('a', 64), 'batchId' => 'original', 'path' => [['close' => 100]]];
+ci_check_legacy_record($legacyRecord, ['syncedToCloud' => true] + array_reverse($legacyRecord, true), false);
+$legacyEvent = ['eventHash' => str_repeat('b', 64), 'evaluationOutcome' => 'HIT'];
+ci_check_legacy_record($legacyEvent, $legacyEvent + ['evaluationDetails' => ['score' => 1]], true);
+foreach ([[$legacyRecord, ['batchId' => 'replacement'], false], [$legacyEvent, ['evaluationOutcome' => 'MISS'], true]] as [$record, $change, $isEvent]) {
+    try {
+        ci_check_legacy_record($record, $change + $record, $isEvent);
+        throw new RuntimeException('Expected immutable ledger conflict');
+    } catch (DomainException) {
+        // The original record has a different identity.
+    }
+}
+
 $points = [
     ['openTimeUtcMs' => 1000, 'q10' => 95, 'q50' => 104, 'q90' => 110],
     ['openTimeUtcMs' => 2000, 'q10' => 98, 'q50' => 102, 'q90' => 105],

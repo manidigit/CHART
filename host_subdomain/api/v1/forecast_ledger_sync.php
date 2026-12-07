@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/core/ApiEnvelope.php';
 require_once __DIR__ . '/core/Database.php';
+require_once __DIR__ . '/algorithms/LegacyForecastLedgerIdentity.php';
 
 use ChartIntelligence\Core\ApiEnvelope;
 use ChartIntelligence\Core\Database;
@@ -298,14 +299,14 @@ if ($isSessionRequest) {
     exit;
 }
 
-function ci_load_cloud_ledger(?\PDO $pdo, string $username, string $ledgerFile): array
+function ci_load_cloud_ledger(?\PDO $pdo, string $username, string $ledgerFile, bool $capResult = true): array
 {
     $entriesByHash = [];
     $eventsByHash = [];
 
     if ($pdo !== null) {
         try {
-            $eStmt = $pdo->prepare("SELECT entry_json FROM prediction_ledger_entries WHERE username = :u ORDER BY recorded_at_utc_ms ASC, seq ASC LIMIT " . (MAX_CLOUD_LEDGER_ENTRIES * 2));
+            $eStmt = $pdo->prepare("SELECT entry_json FROM prediction_ledger_entries WHERE username = :u ORDER BY recorded_at_utc_ms DESC, seq DESC LIMIT " . (MAX_CLOUD_LEDGER_ENTRIES * 2));
             $eStmt->execute([':u' => $username]);
             while ($row = $eStmt->fetch()) {
                 $item = json_decode((string) ($row['entry_json'] ?? ''), true);
@@ -315,7 +316,7 @@ function ci_load_cloud_ledger(?\PDO $pdo, string $username, string $ledgerFile):
                 }
             }
 
-            $lStmt = $pdo->prepare("SELECT event_json FROM prediction_ledger_lifecycle WHERE username = :u ORDER BY recorded_at_utc_ms ASC, seq ASC LIMIT " . (MAX_CLOUD_LIFECYCLE_EVENTS * 2));
+            $lStmt = $pdo->prepare("SELECT event_json FROM prediction_ledger_lifecycle WHERE username = :u ORDER BY recorded_at_utc_ms DESC, seq DESC LIMIT " . (MAX_CLOUD_LIFECYCLE_EVENTS * 2));
             $lStmt->execute([':u' => $username]);
             while ($row = $lStmt->fetch()) {
                 $ev = json_decode((string) ($row['event_json'] ?? ''), true);
@@ -326,19 +327,19 @@ function ci_load_cloud_ledger(?\PDO $pdo, string $username, string $ledgerFile):
         } catch (\Throwable) {}
     }
 
-    if ((empty($entriesByHash) && empty($eventsByHash)) && is_file($ledgerFile)) {
+    if (is_file($ledgerFile)) {
         $fbAll = json_decode((string) @file_get_contents($ledgerFile), true);
-        $userBlock = is_array($fbAll) ? ($fbAll[$username] ?? ($fbAll['entries'] ? $fbAll : null)) : null;
+        $userBlock = is_array($fbAll) ? ($fbAll[$username] ?? (isset($fbAll['entries']) && ($fbAll['username'] ?? 'owner') === $username ? $fbAll : null)) : null;
         if (is_array($userBlock)) {
             foreach (($userBlock['entries'] ?? []) as $item) {
                 if (is_array($item) && !empty($item['forecastHash'])) {
                     $item['syncedToCloud'] = true;
-                    $entriesByHash[(string) $item['forecastHash']] = $item;
+                    $entriesByHash[(string) $item['forecastHash']] ??= $item;
                 }
             }
             foreach (($userBlock['lifecycle_events'] ?? []) as $ev) {
                 if (is_array($ev) && !empty($ev['eventHash'])) {
-                    $eventsByHash[(string) $ev['eventHash']] = $ev;
+                    $eventsByHash[(string) $ev['eventHash']] ??= $ev;
                 }
             }
         }
@@ -353,7 +354,7 @@ function ci_load_cloud_ledger(?\PDO $pdo, string $username, string $ledgerFile):
         }
         return ((int) ($a['seq'] ?? 0)) <=> ((int) ($b['seq'] ?? 0));
     });
-    if (count($entries) > MAX_CLOUD_LEDGER_ENTRIES) {
+    if ($capResult && count($entries) > MAX_CLOUD_LEDGER_ENTRIES) {
         $entries = array_slice($entries, -MAX_CLOUD_LEDGER_ENTRIES);
     }
 
@@ -366,7 +367,7 @@ function ci_load_cloud_ledger(?\PDO $pdo, string $username, string $ledgerFile):
         }
         return ((int) ($a['seq'] ?? 0)) <=> ((int) ($b['seq'] ?? 0));
     });
-    if (count($events) > MAX_CLOUD_LIFECYCLE_EVENTS) {
+    if ($capResult && count($events) > MAX_CLOUD_LIFECYCLE_EVENTS) {
         $events = array_slice($events, -MAX_CLOUD_LIFECYCLE_EVENTS);
     }
 
@@ -394,184 +395,170 @@ if ($method === 'POST') {
     $incomingEntries = is_array($payload['entries'] ?? null) ? $payload['entries'] : [];
     $incomingEvents = is_array($payload['lifecycle_events'] ?? null) ? $payload['lifecycle_events'] : [];
 
-    $existing = ci_load_cloud_ledger($pdo, $username, $ledgerFile);
-    $entriesByHash = [];
-    foreach ($existing['entries'] as $e) {
-        if (is_array($e) && !empty($e['forecastHash'])) {
-            $entriesByHash[(string) $e['forecastHash']] = $e;
-        }
-    }
-    foreach ($incomingEntries as $e) {
-        if (!is_array($e) || empty($e['forecastHash'])) {
-            continue;
-        }
-        $hash = substr(trim((string) $e['forecastHash']), 0, 64);
-        if ($hash === '') {
-            continue;
-        }
-        $e['forecastHash'] = $hash;
-        $e['syncedToCloud'] = true;
-        $entriesByHash[$hash] = $e;
+    if ($pdo === null) {
+        ApiEnvelope::sendError('LEGACY_LEDGER_STORAGE_UNAVAILABLE', 'error_server_error', 503);
     }
 
-    $eventsByHash = [];
-    foreach ($existing['lifecycle_events'] as $ev) {
-        if (is_array($ev) && !empty($ev['eventHash'])) {
-            $eventsByHash[(string) $ev['eventHash']] = $ev;
-        }
-    }
-    foreach ($incomingEvents as $ev) {
-        if (!is_array($ev) || empty($ev['eventHash'])) {
-            continue;
-        }
-        $eHash = substr(trim((string) $ev['eventHash']), 0, 64);
-        if ($eHash === '') {
-            continue;
-        }
-        $ev['eventHash'] = $eHash;
-        if (isset($entriesByHash[$eHash]) && empty($ev['evaluationDetails']) && !empty($eventsByHash[$eHash]['evaluationDetails'])) {
-            $ev['evaluationDetails'] = $eventsByHash[$eHash]['evaluationDetails'];
-        }
-        $eventsByHash[$eHash] = $ev;
-    }
-
-    $mergedEntries = array_values($entriesByHash);
-    usort($mergedEntries, static function (array $a, array $b): int {
-        $tA = (int) ($a['recordedAtUtcMs'] ?? $a['generatedAtUtcMs'] ?? 0);
-        $tB = (int) ($b['recordedAtUtcMs'] ?? $b['generatedAtUtcMs'] ?? 0);
-        if ($tA !== $tB) {
-            return $tA <=> $tB;
-        }
-        return ((int) ($a['seq'] ?? 0)) <=> ((int) ($b['seq'] ?? 0));
-    });
-    if (count($mergedEntries) > MAX_CLOUD_LEDGER_ENTRIES) {
-        $mergedEntries = array_slice($mergedEntries, -MAX_CLOUD_LEDGER_ENTRIES);
-    }
-
-    $mergedEvents = array_values($eventsByHash);
-    usort($mergedEvents, static function (array $a, array $b): int {
-        $tA = (int) ($a['recordedAtUtcMs'] ?? 0);
-        $tB = (int) ($b['recordedAtUtcMs'] ?? 0);
-        if ($tA !== $tB) {
-            return $tA <=> $tB;
-        }
-        return ((int) ($a['seq'] ?? 0)) <=> ((int) ($b['seq'] ?? 0));
-    });
-    if (count($mergedEvents) > MAX_CLOUD_LIFECYCLE_EVENTS) {
-        $mergedEvents = array_slice($mergedEvents, -MAX_CLOUD_LIFECYCLE_EVENTS);
-    }
-
-    $savedInDb = false;
-    $nowIso = gmdate('Y-m-d\TH:i:s\Z');
-
-    if ($pdo !== null) {
-        try {
-            $eUpsert = $pdo->prepare("INSERT INTO prediction_ledger_entries
-                (username, forecast_hash, prev_forecast_hash, seq, batch_id, symbol_code, timeframe, horizon_bars, model_id, anchor_open_time_utc_ms, recorded_at_utc_ms, entry_json, updated_at_utc)
-                VALUES (:u, :fh, :pfh, :seq, :bid, :sym, :tf, :hb, :mid, :aot, :rec, :ej, :now)
-                ON DUPLICATE KEY UPDATE
-                    entry_json = VALUES(entry_json),
-                    batch_id = VALUES(batch_id),
-                    updated_at_utc = VALUES(updated_at_utc)");
-
-            foreach ($mergedEntries as $item) {
-                $eUpsert->execute([
-                    ':u' => $username,
-                    ':fh' => substr((string) ($item['forecastHash'] ?? ''), 0, 64),
-                    ':pfh' => substr((string) ($item['prevForecastHash'] ?? ''), 0, 64),
-                    ':seq' => (int) ($item['seq'] ?? 1),
-                    ':bid' => substr((string) ($item['batchId'] ?? ''), 0, 96),
-                    ':sym' => substr((string) ($item['symbolCode'] ?? 'XAUUSD'), 0, 32),
-                    ':tf' => substr((string) ($item['timeframe'] ?? 'M15'), 0, 16),
-                    ':hb' => (int) ($item['horizonBars'] ?? 30),
-                    ':mid' => substr((string) ($item['modelId'] ?? 'AUTO'), 0, 64),
-                    ':aot' => (int) ($item['anchorOpenTimeUtcMs'] ?? 0),
-                    ':rec' => (int) ($item['recordedAtUtcMs'] ?? $item['generatedAtUtcMs'] ?? 0),
-                    ':ej' => json_encode($item, JSON_UNESCAPED_UNICODE),
-                    ':now' => gmdate('Y-m-d H:i:s'),
-                ]);
+    try {
+        $existing = ci_load_cloud_ledger($pdo, $username, $ledgerFile, false);
+        $entriesByHash = [];
+        foreach ($existing['entries'] as $e) {
+            if (is_array($e) && !empty($e['forecastHash'])) {
+                $entriesByHash[(string) $e['forecastHash']] = $e;
             }
-
-            $lUpsert = $pdo->prepare("INSERT INTO prediction_ledger_lifecycle
-                (username, event_hash, prev_event_hash, forecast_hash, seq, symbol_code, timeframe, horizon_step, lifecycle_status, evaluation_outcome, recorded_at_utc_ms, event_json, updated_at_utc)
-                VALUES (:u, :eh, :peh, :fh, :seq, :sym, :tf, :hs, :ls, :eo, :rec, :evj, :now)
-                ON DUPLICATE KEY UPDATE
-                    event_json = VALUES(event_json),
-                    lifecycle_status = VALUES(lifecycle_status),
-                    evaluation_outcome = VALUES(evaluation_outcome),
-                    updated_at_utc = VALUES(updated_at_utc)");
-
-            $auditLcUpsert = $pdo->prepare("INSERT IGNORE INTO prediction_lifecycle_events
-                (event_uuid, run_uuid, forecast_hash, symbol_code, timeframe, horizon_step, lifecycle_status, evaluation_outcome, reason, observed_close, prev_event_hash, event_hash, recorded_at_utc_ms)
-                VALUES (:eu, :ru, :fh, :sym, :tf, :hs, :ls, :eo, :rsn, :obs, :peh, :eh, :rec)");
-
-            foreach ($mergedEvents as $ev) {
-                $eHash = substr((string) ($ev['eventHash'] ?? ''), 0, 64);
-                $fHash = substr((string) ($ev['forecastHash'] ?? ''), 0, 64);
-                $pHash = substr((string) ($ev['prevEventHash'] ?? ''), 0, 64);
-                $sym = substr((string) ($ev['symbolCode'] ?? 'XAUUSD'), 0, 32);
-                $tf = substr((string) ($ev['timeframe'] ?? 'M15'), 0, 16);
-                $hs = (int) ($ev['horizonStep'] ?? 0);
-                $ls = substr((string) ($ev['lifecycleStatus'] ?? 'ACTIVE'), 0, 24);
-                $eo = substr((string) ($ev['evaluationOutcome'] ?? 'PENDING'), 0, 24);
-                $rec = (int) ($ev['recordedAtUtcMs'] ?? 0);
-
-                $lUpsert->execute([
-                    ':u' => $username,
-                    ':eh' => $eHash,
-                    ':peh' => $pHash,
-                    ':fh' => $fHash,
-                    ':seq' => (int) ($ev['seq'] ?? 1),
-                    ':sym' => $sym,
-                    ':tf' => $tf,
-                    ':hs' => $hs,
-                    ':ls' => $ls,
-                    ':eo' => $eo,
-                    ':rec' => $rec,
-                    ':evj' => json_encode($ev, JSON_UNESCAPED_UNICODE),
-                    ':now' => gmdate('Y-m-d H:i:s'),
-                ]);
-
-                $auditLcUpsert->execute([
-                    ':eu' => substr($username . ':' . $eHash, 0, 64),
-                    ':ru' => $fHash,
-                    ':fh' => $fHash,
-                    ':sym' => $sym,
-                    ':tf' => $tf,
-                    ':hs' => $hs,
-                    ':ls' => $ls,
-                    ':eo' => $eo,
-                    ':rsn' => substr((string) ($ev['reason'] ?? ''), 0, 255),
-                    ':obs' => isset($ev['observedClose']) && is_numeric($ev['observedClose']) ? (float) $ev['observedClose'] : null,
-                    ':peh' => $pHash,
-                    ':eh' => $eHash,
-                    ':rec' => $rec,
-                ]);
+        }
+        $entriesToWrite = [];
+        foreach ($incomingEntries as $e) {
+            if (!is_array($e) || empty($e['forecastHash'])) {
+                continue;
             }
+            $hash = is_string($e['forecastHash']) ? trim($e['forecastHash']) : '';
+            if ($hash === '' || strlen($hash) > 64) {
+                throw new \InvalidArgumentException('Invalid forecast hash');
+            }
+            $e['forecastHash'] = $hash;
+            $e['syncedToCloud'] = true;
+            if (isset($entriesByHash[$hash])) {
+                ci_check_legacy_record($entriesByHash[$hash], $e, false);
+            } else {
+                $entriesByHash[$hash] = $e;
+            }
+            $entriesToWrite[$hash] = $entriesByHash[$hash];
+        }
 
-            $savedInDb = true;
-        } catch (\Throwable) {}
-    }
+        $eventsByHash = [];
+        foreach ($existing['lifecycle_events'] as $ev) {
+            if (is_array($ev) && !empty($ev['eventHash'])) {
+                $eventsByHash[(string) $ev['eventHash']] = $ev;
+            }
+        }
+        $eventsToWrite = [];
+        foreach ($incomingEvents as $ev) {
+            if (!is_array($ev) || empty($ev['eventHash'])) {
+                continue;
+            }
+            $eHash = is_string($ev['eventHash']) ? trim($ev['eventHash']) : '';
+            if ($eHash === '' || strlen($eHash) > 64) {
+                throw new \InvalidArgumentException('Invalid lifecycle hash');
+            }
+            $ev['eventHash'] = $eHash;
+            if (isset($eventsByHash[$eHash])) {
+                ci_check_legacy_record($eventsByHash[$eHash], $ev, true);
+            } else {
+                $eventsByHash[$eHash] = $ev;
+            }
+            $eventsToWrite[$eHash] = $eventsByHash[$eHash];
+        }
 
-    $dir = dirname($ledgerFile);
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0755, true);
+        $nowIso = gmdate('Y-m-d\TH:i:s\Z');
+        $pdo->beginTransaction();
+        $eUpsert = $pdo->prepare("INSERT INTO prediction_ledger_entries
+            (username, forecast_hash, prev_forecast_hash, seq, batch_id, symbol_code, timeframe, horizon_bars, model_id, anchor_open_time_utc_ms, recorded_at_utc_ms, entry_json, updated_at_utc)
+            VALUES (:u, :fh, :pfh, :seq, :bid, :sym, :tf, :hb, :mid, :aot, :rec, :ej, :now)
+            ON DUPLICATE KEY UPDATE id = id");
+
+        $findEntry = $pdo->prepare('SELECT entry_json FROM prediction_ledger_entries WHERE username = ? AND forecast_hash = ? FOR UPDATE');
+        ksort($entriesToWrite);
+        foreach ($entriesToWrite as $hash => $item) {
+            $eUpsert->execute([
+                ':u' => $username,
+                ':fh' => substr((string) ($item['forecastHash'] ?? ''), 0, 64),
+                ':pfh' => substr((string) ($item['prevForecastHash'] ?? ''), 0, 64),
+                ':seq' => (int) ($item['seq'] ?? 1),
+                ':bid' => substr((string) ($item['batchId'] ?? ''), 0, 96),
+                ':sym' => substr((string) ($item['symbolCode'] ?? 'XAUUSD'), 0, 32),
+                ':tf' => substr((string) ($item['timeframe'] ?? 'M15'), 0, 16),
+                ':hb' => (int) ($item['horizonBars'] ?? 30),
+                ':mid' => substr((string) ($item['modelId'] ?? 'AUTO'), 0, 64),
+                ':aot' => (int) ($item['anchorOpenTimeUtcMs'] ?? 0),
+                ':rec' => (int) ($item['recordedAtUtcMs'] ?? $item['generatedAtUtcMs'] ?? 0),
+                ':ej' => json_encode($item, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                ':now' => gmdate('Y-m-d H:i:s'),
+            ]);
+            $findEntry->execute([$username, $hash]);
+            ci_check_legacy_record(json_decode($findEntry->fetchColumn(), true, 512, JSON_THROW_ON_ERROR), $item, false);
+        }
+
+        $lUpsert = $pdo->prepare("INSERT INTO prediction_ledger_lifecycle
+            (username, event_hash, prev_event_hash, forecast_hash, seq, symbol_code, timeframe, horizon_step, lifecycle_status, evaluation_outcome, recorded_at_utc_ms, event_json, updated_at_utc)
+            VALUES (:u, :eh, :peh, :fh, :seq, :sym, :tf, :hs, :ls, :eo, :rec, :evj, :now)
+            ON DUPLICATE KEY UPDATE id = id");
+
+        $auditLcUpsert = $pdo->prepare("INSERT IGNORE INTO prediction_lifecycle_events
+            (event_uuid, run_uuid, forecast_hash, symbol_code, timeframe, horizon_step, lifecycle_status, evaluation_outcome, reason, observed_close, prev_event_hash, event_hash, recorded_at_utc_ms)
+            VALUES (:eu, :ru, :fh, :sym, :tf, :hs, :ls, :eo, :rsn, :obs, :peh, :eh, :rec)");
+
+        $findEvent = $pdo->prepare('SELECT event_json FROM prediction_ledger_lifecycle WHERE username = ? AND event_hash = ? FOR UPDATE');
+        ksort($eventsToWrite);
+        foreach ($eventsToWrite as $ev) {
+            $eHash = substr((string) ($ev['eventHash'] ?? ''), 0, 64);
+            $fHash = substr((string) ($ev['forecastHash'] ?? ''), 0, 64);
+            $pHash = substr((string) ($ev['prevEventHash'] ?? ''), 0, 64);
+            $sym = substr((string) ($ev['symbolCode'] ?? 'XAUUSD'), 0, 32);
+            $tf = substr((string) ($ev['timeframe'] ?? 'M15'), 0, 16);
+            $hs = (int) ($ev['horizonStep'] ?? 0);
+            $ls = substr((string) ($ev['lifecycleStatus'] ?? 'ACTIVE'), 0, 24);
+            $eo = substr((string) ($ev['evaluationOutcome'] ?? 'PENDING'), 0, 24);
+            $rec = (int) ($ev['recordedAtUtcMs'] ?? 0);
+
+            $lUpsert->execute([
+                ':u' => $username,
+                ':eh' => $eHash,
+                ':peh' => $pHash,
+                ':fh' => $fHash,
+                ':seq' => (int) ($ev['seq'] ?? 1),
+                ':sym' => $sym,
+                ':tf' => $tf,
+                ':hs' => $hs,
+                ':ls' => $ls,
+                ':eo' => $eo,
+                ':rec' => $rec,
+                ':evj' => json_encode($ev, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                ':now' => gmdate('Y-m-d H:i:s'),
+            ]);
+
+            $findEvent->execute([$username, $eHash]);
+            ci_check_legacy_record(json_decode($findEvent->fetchColumn(), true, 512, JSON_THROW_ON_ERROR), $ev, true);
+
+            $auditLcUpsert->execute([
+                ':eu' => substr($username . ':' . $eHash, 0, 64),
+                ':ru' => $fHash,
+                ':fh' => $fHash,
+                ':sym' => $sym,
+                ':tf' => $tf,
+                ':hs' => $hs,
+                ':ls' => $ls,
+                ':eo' => $eo,
+                ':rsn' => substr((string) ($ev['reason'] ?? ''), 0, 255),
+                ':obs' => isset($ev['observedClose']) && is_numeric($ev['observedClose']) ? (float) $ev['observedClose'] : null,
+                ':peh' => $pHash,
+                ':eh' => $eHash,
+                ':rec' => $rec,
+            ]);
+        }
+
+        $pdo->commit();
+        $stored = ci_load_cloud_ledger($pdo, $username, $ledgerFile);
+        $mergedEntries = $stored['entries'];
+        $mergedEvents = $stored['lifecycle_events'];
+    } catch (\InvalidArgumentException $error) {
+        ApiEnvelope::sendError('INVALID_LEGACY_LEDGER_HASH', 'error_invalid_parameters', 400);
+    } catch (\DomainException $error) {
+        if ($pdo !== null && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        ApiEnvelope::sendError('LEGACY_LEDGER_CONFLICT', 'error_invalid_parameters', 409);
+    } catch (\Throwable $error) {
+        if ($pdo !== null && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Legacy forecast ledger storage error: ' . $error->getMessage());
+        ApiEnvelope::sendError('LEGACY_LEDGER_STORAGE_UNAVAILABLE', 'error_server_error', 503);
     }
-    $allFileData = is_file($ledgerFile) ? (json_decode((string) @file_get_contents($ledgerFile), true) ?? []) : [];
-    if (!is_array($allFileData)) {
-        $allFileData = [];
-    }
-    $allFileData[$username] = [
-        'username' => $username,
-        'entries' => $mergedEntries,
-        'lifecycle_events' => $mergedEvents,
-        'updated_at_utc' => $nowIso,
-    ];
-    @file_put_contents($ledgerFile, json_encode($allFileData, JSON_UNESCAPED_UNICODE), LOCK_EX);
 
     ApiEnvelope::sendSuccess([
         'synced' => true,
-        'saved_in_database' => $savedInDb,
+        'saved_in_database' => true,
         'username' => $username,
         'entries' => $mergedEntries,
         'lifecycle_events' => $mergedEvents,

@@ -302,3 +302,7 @@ MIT/Apache امکان بررسی انتقال را می‌دهند مشروط ب
 در Run شمارهٔ 47571293207 برای همان SHA، مرحلهٔ Web Parity & Chronos-2 Architecture Tests و مرحلهٔ Android Unit & Robolectric Tests هر دو success هستند. مرحلهٔ Deploy Web Package to cPanel نیز success ثبت کرده است. این شاهد اجرای CI و موفقیت مرحلهٔ deploy است. smoke test مستقل روی URL مستقر و تراکنش واقعی MariaDB انجام نشد. اجرای محلی Node 24.22.3 روی کپی ناقص، خطاهای ENOENT و ERR_MODULE_NOT_FOUND برای فایل‌های منتقل‌نشده ثبت کرد و برای رد یا تأیید سورس قابل استفاده نیست. هیچ مدل خارجی یا Benchmark مشترکی اجرا نشد.
 
 [جزئیات Run](https://github.com/manidigit/CHART/actions/runs/47571293207) · [مقاله Kronos](https://arxiv.org/abs/2508.02739) · [متن Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+
+### پیاده‌سازی P0-01
+
+ارسال تکراری با همان محتوای اصلی پذیرفته می‌شود. محتوای متفاوت با همان شناسه پاسخ HTTP 409 می‌گیرد و کل دسته برگردانده می‌شود. تغییر ترتیب کلیدها و دو فیلد مشتق‌شدهٔ `syncedToCloud` و `evaluationDetails` تعارض محسوب نمی‌شوند. نسخهٔ ثبت‌شده حفظ می‌شود. خواندن آرشیو قدیمی فایل همچنان برقرار است. در صورت قطع MariaDB، درخواست نوشتن پاسخ 503 می‌گیرد تا ثبت موازی ایجاد نشود. محدودیت نمایش همچنان ۱۲۰ پیش‌بینی و ۲۴۰ رخداد آخر است.
