@@ -3975,7 +3975,7 @@ test('SIGNAL-GEN-RR-GATE-01: Classical Signal Generators, immutable Net R:R >= 2
   assert.equal(enforceMinimumRequiredRR(1.2), 2.0, 'Cannot lower minimum required R:R below 2.0');
   assert.equal(enforceMinimumRequiredRR(0), 2.0);
   assert.equal(enforceMinimumRequiredRR(2.5), 2.5);
-  assert.equal(SIGNAL_BACKTEST_VERSION, 'strategy-sim/2.0');
+  assert.equal(SIGNAL_BACKTEST_VERSION, 'strategy-sim/2.1');
   assert.equal(CLASSICAL_STRATEGY_REGISTRY.length, 5);
 
   // Helper to build a clean closed bar context with explicit causal structural targets
