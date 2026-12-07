@@ -130,6 +130,19 @@ jobs:
   package-web-subdomain:
     name: Package and Deploy Subdomain Web Files
     runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: forecast-test
+          MARIADB_DATABASE: forecast_test
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
 
     steps:
       - name: Checkout repository
@@ -141,9 +154,17 @@ jobs:
           node-version: '20'
 
       - name: Run web checks
+        env:
+          CI_FORECAST_TEST_DSN: "mysql:host=127.0.0.1;port=${{ job.services.mariadb.ports[3306] }};dbname=forecast_test"
+          DB_HOST: "127.0.0.1;port=${{ job.services.mariadb.ports[3306] }}"
+          DB_NAME: forecast_test
+          DB_USER: root
+          DB_PASSWORD: forecast-test
         run: |
           npm test
+          php -m | grep -qx pdo_mysql || (sudo apt-get update && sudo apt-get install -y php-mysql)
           php tests/forecast_model_performance_test.php
+          bash tests/legacy_forecast_ledger_integration.sh
           find host_subdomain/api -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Upload Subdomain Web Package Artifact (Public-Safe)
