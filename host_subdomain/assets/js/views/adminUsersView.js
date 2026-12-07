@@ -1,4 +1,4 @@
-import { state, escapeHtml } from '../core/store.js?v=1.47.44';
+import { state, escapeHtml } from '../core/store.js?v=1.47.45';
 
 /**
  * Multi-User Admin UI Card for Web Settings (Account tab).

@@ -26,10 +26,10 @@ import {
   safeLocalStorageSet,
   markCandleKeyHydratedFromServer,
   isCandleKeyHydratedFromServer,
-} from '../core/store.js?v=1.47.44';
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.44';
-import { TimeframeAggregator } from '../algorithms/timeframeAggregator.js?v=1.47.44';
-import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.44';
+} from '../core/store.js?v=1.47.45';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.45';
+import { TimeframeAggregator } from '../algorithms/timeframeAggregator.js?v=1.47.45';
+import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.45';
 
 const STORAGE_OFFLINE_SALT = 'ci_offline_pw_salt';
 const STORAGE_OFFLINE_HASH = 'ci_offline_pw_hash';

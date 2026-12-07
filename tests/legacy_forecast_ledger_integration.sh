@@ -54,7 +54,7 @@ jq -e '.error_code == "LEGACY_LEDGER_CONFLICT"' "$temp_dir/$loser.json"
 post "$winner" retry
 [[ $(cat "$temp_dir/retry.code") == 200 ]]
 
-jq --arg hash "$(printf '%064d' 2)" \
+jq --arg hash "$(printf '%064d' 0)" \
   '.entries += [{forecastHash: $hash, batchId: "should-roll-back"}]' \
   "$temp_dir/$loser.payload" >"$temp_dir/conflicting-batch.payload"
 post conflicting-batch conflicting-batch

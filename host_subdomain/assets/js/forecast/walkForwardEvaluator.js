@@ -5,9 +5,9 @@ import {
   clampHorizonBars,
   computeHorizonRequirements,
   enforceMonotonicQuantiles,
-} from './forecastContract.js?v=1.47.44';
-import { extractForecastFeatures } from './featureExtractor.js?v=1.47.44';
-import { NaivePersistenceModel } from './models/baselineModels.js?v=1.47.44';
+} from './forecastContract.js?v=1.47.45';
+import { extractForecastFeatures } from './featureExtractor.js?v=1.47.45';
+import { NaivePersistenceModel } from './models/baselineModels.js?v=1.47.45';
 import {
   applyConformalAdjustmentToQuantiles,
   buildZeroDriftLogNormalNaiveQuantiles,
@@ -17,12 +17,12 @@ import {
   computeWis5Q,
   fitVolatilityNormalizedConformal,
   hlnModifiedDieboldMariano,
-} from './statisticalTests.js?v=1.47.44';
-import { EmpiricalAnalogEngine } from './empiricalAnalogEngine.js?v=1.47.44';
-import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.44';
-import { computeSmcPrediction } from './smcPredictionEngine.js?v=1.47.44';
-import { resolveRelativeCandidate } from './decisionLayer.js?v=1.47.44';
-import { evaluatePathQualityVector } from './marketContextEngine.js?v=1.47.44';
+} from './statisticalTests.js?v=1.47.45';
+import { EmpiricalAnalogEngine } from './empiricalAnalogEngine.js?v=1.47.45';
+import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.45';
+import { computeSmcPrediction } from './smcPredictionEngine.js?v=1.47.45';
+import { resolveRelativeCandidate } from './decisionLayer.js?v=1.47.45';
+import { evaluatePathQualityVector } from './marketContextEngine.js?v=1.47.45';
 
 function pinball(actual, qPred, tau) {
   const err = actual - qPred;

@@ -1,23 +1,23 @@
-import { NaivePersistenceModel, HistoricalDriftModel } from './models/baselineModels.js?v=1.47.44';
+import { NaivePersistenceModel, HistoricalDriftModel } from './models/baselineModels.js?v=1.47.45';
 import {
   KalmanMomentumModel,
   GarchVolatilityModel,
   ArimaEtsModel,
   GaussianProcessModel,
-} from './models/statisticalModels.js?v=1.47.44';
+} from './models/statisticalModels.js?v=1.47.45';
 import {
   NativeArimaDiffModel,
   NativeProphetDecompModel,
   NativeSequenceRecurrentModel,
   NativeQuantileAttentionModel,
-} from './models/advancedNativeModels.js?v=1.47.44';
+} from './models/advancedNativeModels.js?v=1.47.45';
 import {
   MODEL_GOVERNANCE_TIER,
   MODEL_LIFECYCLE_STATE,
   MODEL_REGISTRY_VERSION,
   PREFERRED_STRUCTURAL_MODELS,
   REMOTE_WORKER_STATUS,
-} from './forecastContract.js?v=1.47.44';
+} from './forecastContract.js?v=1.47.45';
 
 export function resolveModelGovernance(modelId, plugin = null) {
   const id = String(modelId || '').trim();

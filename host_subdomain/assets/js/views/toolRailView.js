@@ -1,4 +1,4 @@
-import { state } from '../core/store.js?v=1.47.44';
+import { state } from '../core/store.js?v=1.47.45';
 
 const PHASE2_TOOL_DEFS = [
   { id: 'avwap', shortLabel: 'AVWAP', anchors: 1 },

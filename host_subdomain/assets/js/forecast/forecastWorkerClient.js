@@ -1,4 +1,4 @@
-import { REMOTE_WORKER_STATUS } from './forecastContract.js?v=1.47.44';
+import { REMOTE_WORKER_STATUS } from './forecastContract.js?v=1.47.45';
 
 const workerResponseCache = new Map();
 

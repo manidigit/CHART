@@ -1,8 +1,8 @@
-import { PriceFormatter } from './priceFormatter.js?v=1.47.44';
-import { TechnicalIndicators } from './technicalIndicators.js?v=1.47.44';
-import { GapDetector } from './gapDetector.js?v=1.47.44';
-import { EmpiricalAnalogEngine } from '../forecast/empiricalAnalogEngine.js?v=1.47.44';
-import { advanceFutureTimestampsWithCalendar } from '../forecast/calendarRegistry.js?v=1.47.44';
+import { PriceFormatter } from './priceFormatter.js?v=1.47.45';
+import { TechnicalIndicators } from './technicalIndicators.js?v=1.47.45';
+import { GapDetector } from './gapDetector.js?v=1.47.45';
+import { EmpiricalAnalogEngine } from '../forecast/empiricalAnalogEngine.js?v=1.47.45';
+import { advanceFutureTimestampsWithCalendar } from '../forecast/calendarRegistry.js?v=1.47.45';
 
 /**
  * Native Browser Structural Wave Forecast Engine (JS)

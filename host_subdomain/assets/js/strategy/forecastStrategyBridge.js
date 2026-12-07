@@ -1,18 +1,18 @@
-import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.44';
+import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.45';
 import {
   DATA_READINESS_STATE,
   EDGE_STATUS,
   FORECAST_STATUS,
   MODEL_EXECUTION_STATUS,
-} from '../forecast/forecastContract.js?v=1.47.44';
-import { resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.44';
+} from '../forecast/forecastContract.js?v=1.47.45';
+import { resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.45';
 import {
   MINIMUM_REQUIRED_RR,
   buildCausalStructureAtIndex,
   enforceMinimumRequiredRR,
   evaluateRiskRewardTradePlan,
-} from './riskRewardEngine.js?v=1.47.44';
-import { prepareTaCoreContext } from './signalEngine.js?v=1.47.44';
+} from './riskRewardEngine.js?v=1.47.45';
+import { prepareTaCoreContext } from './signalEngine.js?v=1.47.45';
 
 /**
  * Controlled One-Way Forecast -> Strategy Bridge (`forecast-strategy-bridge/1.0.0`)

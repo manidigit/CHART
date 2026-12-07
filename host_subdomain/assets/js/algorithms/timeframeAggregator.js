@@ -1,4 +1,4 @@
-import { PriceFormatter } from './priceFormatter.js?v=1.47.44';
+import { PriceFormatter } from './priceFormatter.js?v=1.47.45';
 
 /**
  * Independent Web Algorithm Module:

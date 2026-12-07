@@ -1,4 +1,4 @@
-import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.44';
+import { PriceFormatter } from '../algorithms/priceFormatter.js?v=1.47.45';
 import {
   RENDER_MODES,
   FORECAST_STATUS,
@@ -17,21 +17,21 @@ import {
   canonicalJson,
   sha256Hex,
   resolveCalendarSpec,
-} from '../forecast/forecastContract.js?v=1.47.44';
-import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.44';
-import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.44';
-import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.44';
-import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.44';
-import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.44';
+} from '../forecast/forecastContract.js?v=1.47.45';
+import { defaultForecastRegistry, ForecastModelRegistry, resolveModelGovernance } from '../forecast/modelRegistry.js?v=1.47.45';
+import { defaultForecastLedger } from '../forecast/forecastLedger.js?v=1.47.45';
+import { ForecastEngine, resolveLowerTimeframeInfo } from '../forecast/forecastEngine.js?v=1.47.45';
+import { selectOosChartWinner } from '../forecast/walkForwardEvaluator.js?v=1.47.45';
+import { buildDecisionSummary } from '../forecast/decisionLayer.js?v=1.47.45';
 import {
   evaluatePathQualityVector,
   extractTrajectoryBehavioralEvents,
   buildBehaviorScenarioContract,
-} from '../forecast/marketContextEngine.js?v=1.47.44';
-import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.44';
-import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.44';
+} from '../forecast/marketContextEngine.js?v=1.47.45';
+import { computeSmcPrediction } from '../forecast/smcPredictionEngine.js?v=1.47.45';
+import { computeStructuralForecast } from '../algorithms/structuralForecastEngine.js?v=1.47.45';
 
-import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.44';
+import { state, escapeHtml, getCachedOrAggregatedCandles, resolvePriceBasis, safeLocalStorageSet } from '../core/store.js?v=1.47.45';
 
 const MODEL_OVERLAY_COLORS = {
   structural_wave_js: '#8B5CF6',
