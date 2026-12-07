@@ -67,9 +67,12 @@ function executeSignalsPass(taContext, validSignals, cfg, frictionMult = 1.0, st
 
   const closePositionOnBar = (pos, barIdx, rawExitPrice, exitReason) => {
     const isLong = pos.side === 'LONG';
-    const effectiveExit = isLong
+    const exitWithFriction = isLong
       ? rawExitPrice * (1.0 - exitSlipFactor)
       : rawExitPrice * (1.0 + exitSlipFactor);
+    const effectiveExit = exitReason === 'TP1_HIT'
+      ? (isLong ? Math.max(exitWithFriction, pos.takeProfit) : Math.min(exitWithFriction, pos.takeProfit))
+      : exitWithFriction;
 
     const barsHeld = Math.max(1, barIdx - pos.entryIndex + 1);
     const entryNotional = pos.effectiveEntry * pos.quantity;

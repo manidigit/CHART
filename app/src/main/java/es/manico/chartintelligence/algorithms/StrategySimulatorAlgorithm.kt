@@ -381,10 +381,15 @@ object StrategySimulatorAlgorithm {
 
         fun closePositionOnBar(pos: OpenPosition, barIdx: Int, rawExitPrice: Double, exitReason: String) {
             val isLong = pos.side == "LONG"
-            val effectiveExit = if (isLong) {
+            val exitWithFriction = if (isLong) {
                 rawExitPrice * (1.0 - exitSlipFactor)
             } else {
                 rawExitPrice * (1.0 + exitSlipFactor)
+            }
+            val effectiveExit = when {
+                exitReason != "TP_HIT" -> exitWithFriction
+                isLong -> maxOf(exitWithFriction, pos.takeProfit)
+                else -> minOf(exitWithFriction, pos.takeProfit)
             }
 
             val barsHeld = max(1, barIdx - pos.entryIndex + 1)

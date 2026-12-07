@@ -112,4 +112,4 @@ Every candidate trade setup proposed by any classical generator MUST pass `evalu
 
 ### Opening-gap execution
 
-For an open position, the classical web engine (2.1) and the legacy web and Android engines (1.1) evaluate the opening price before the bar range. If the open crosses the stop or target, it is the raw fill and configured friction is applied. If the open is inside both levels and the range touches both, stop-loss wins. Compare results within the same policy version.
+For an open position, the classical web engine (2.1) and the legacy web and Android engines (1.1) evaluate the opening price before the bar range. If the open crosses the stop or target, it is the raw fill. The stop-market fill takes configured friction. A target-limit fill applies friction only within the price improvement above the sell limit or below the buy limit. Commission and swap still follow the configured model. OHLC fills assume liquidity at the open. If the open is inside both levels and the range touches both, stop-loss wins. Compare results within the same policy version.
