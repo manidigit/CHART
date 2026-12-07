@@ -18,7 +18,7 @@ import kotlin.math.sqrt
  */
 object StrategySimulatorAlgorithm {
 
-    const val SCHEMA_VERSION = "strategy-sim/1.0"
+    const val SCHEMA_VERSION = "strategy-sim/1.1"
 
     enum class StrategyPreset(val id: String) {
         EMA_TREND_PULLBACK("EMA_TREND_PULLBACK"),
@@ -501,11 +501,18 @@ object StrategySimulatorAlgorithm {
             val currentPos = openPosition
             if (currentPos != null) {
                 val isLong = currentPos.side == "LONG"
+                val stopAtOpen = if (isLong) barOpen <= currentPos.stopLoss else barOpen >= currentPos.stopLoss
+                val targetAtOpen = if (isLong) barOpen >= currentPos.takeProfit else barOpen <= currentPos.takeProfit
                 val slHit = if (isLong) barLow <= currentPos.stopLoss else barHigh >= currentPos.stopLoss
                 val tpHit = if (isLong) barHigh >= currentPos.takeProfit else barLow <= currentPos.takeProfit
                 val barsHeld = i - currentPos.entryIndex + 1
 
                 when {
+                    stopAtOpen || targetAtOpen -> {
+                        val reason = if (stopAtOpen) "SL_HIT" else "TP_HIT"
+                        closePositionOnBar(currentPos, i, barOpen, reason)
+                        openPosition = null
+                    }
                     slHit -> {
                         closePositionOnBar(currentPos, i, currentPos.stopLoss, "SL_HIT")
                         openPosition = null

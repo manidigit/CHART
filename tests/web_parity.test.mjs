@@ -2933,7 +2933,7 @@ test('PHASE6-STRATEGY-SIM-01: Offline Strategy Simulator causal execution, SL-be
   );
   const spotBrentCandles = Array.isArray(spotBrentRaw) ? spotBrentRaw : spotBrentRaw.candles;
 
-  assert.equal(STRATEGY_SIM_SCHEMA_VERSION, 'strategy-sim/1.0');
+  assert.equal(STRATEGY_SIM_SCHEMA_VERSION, 'strategy-sim/1.1');
   assert.equal(STRATEGY_PRESETS.length, 4);
 
   // 1. Run all 4 TA-Core presets on real 260-bar SPOTBRENT fixture with default EUR 1,000 / 1% risk
@@ -3025,6 +3025,25 @@ test('PHASE6-STRATEGY-SIM-01: Offline Strategy Simulator causal execution, SL-be
     'SL_HIT',
     'When both SL and TP are hit on the same candle, SL_BEFORE_TP policy MUST trigger SL_HIT'
   );
+
+  const gapOpen = Math.floor(probeRun.trades[0].stopLoss) - 2;
+  const gapCandles = synth.map((bar, idx) => {
+    if (idx === firstEntryIdx) return { ...bar, high: bar.open, low: bar.open, close: bar.open };
+    if (idx === firstEntryIdx + 1) return { ...bar, open: gapOpen, high: gapOpen + 1, low: gapOpen - 1, close: gapOpen };
+    return bar;
+  });
+  const gapRun = StrategySimulator.runSimulation(gapCandles, {
+    presetId: 'SUPERTREND_MOMENTUM',
+    direction: 'LONG_ONLY',
+    spreadBps: 0,
+    commissionBps: 0,
+    slippageBps: 0,
+    swapPerBarBps: 0,
+    includeSensitivity: false,
+  });
+  assert.equal(gapRun.trades[0].exitIndex, firstEntryIdx + 1);
+  assert.equal(gapRun.trades[0].exitReason, 'SL_HIT');
+  assert.equal(gapRun.trades[0].exitPrice, gapOpen);
 
   // 3. Insufficient data guard (< 30 bars)
   const tiny = StrategySimulator.runSimulation(spotBrentCandles.slice(0, 15));

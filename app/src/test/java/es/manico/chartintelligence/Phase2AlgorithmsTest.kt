@@ -1223,6 +1223,35 @@ class Phase2AlgorithmsTest {
             dualHit.trades.first().exitReason
         )
 
+        val gapOpen = BigDecimal.valueOf(kotlin.math.floor(probe.trades.first().stopLoss) - 2.0)
+        val gapCandles = candles.mapIndexed { idx, bar ->
+            when (idx) {
+                entryIdx -> bar.copy(high = bar.open, low = bar.open, close = bar.open)
+                entryIdx + 1 -> bar.copy(
+                    open = gapOpen,
+                    high = gapOpen.add(BigDecimal.ONE),
+                    low = gapOpen.subtract(BigDecimal.ONE),
+                    close = gapOpen
+                )
+                else -> bar
+            }
+        }
+        val gap = StrategySimulatorAlgorithm.runSimulation(
+            rawCandles = gapCandles,
+            config = StrategySimulatorAlgorithm.StrategyConfig(
+                preset = StrategySimulatorAlgorithm.StrategyPreset.SUPERTREND_MOMENTUM,
+                direction = StrategySimulatorAlgorithm.TradeDirection.LONG_ONLY,
+                spreadBps = 0.0,
+                commissionBps = 0.0,
+                slippageBps = 0.0,
+                swapPerBarBps = 0.0
+            ),
+            includeSensitivity = false
+        )
+        assertEquals(entryIdx + 1, gap.trades.first().exitIndex)
+        assertEquals("SL_HIT", gap.trades.first().exitReason)
+        assertEquals(gapOpen.toDouble(), gap.trades.first().exitPrice, 0.0001)
+
         // 3. Insufficient data guard (< 30 bars)
         val tiny = StrategySimulatorAlgorithm.runSimulation(candles.take(15))
         assertEquals("INSUFFICIENT_DATA", tiny.status)

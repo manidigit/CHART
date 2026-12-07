@@ -31,7 +31,7 @@ import {
  * - Parity counterpart: StrategySimulatorAlgorithm.kt on Android
  */
 
-export const STRATEGY_SIM_SCHEMA_VERSION = 'strategy-sim/1.0';
+export const STRATEGY_SIM_SCHEMA_VERSION = 'strategy-sim/1.1';
 export {
   MINIMUM_REQUIRED_RR,
   CLASSICAL_STRATEGY_REGISTRY,
@@ -293,11 +293,16 @@ function executeCoreSimulation(candles, indicators, patternsByIndex, swings, swi
     // 3. Evaluate exits on bar i with conservative SL-before-TP intrabar ordering
     if (openPosition) {
       const isLong = openPosition.side === 'LONG';
+      const stopAtOpen = isLong ? bar.open <= openPosition.stopLoss : bar.open >= openPosition.stopLoss;
+      const targetAtOpen = isLong ? bar.open >= openPosition.takeProfit : bar.open <= openPosition.takeProfit;
       const slHit = isLong ? bar.low <= openPosition.stopLoss : bar.high >= openPosition.stopLoss;
       const tpHit = isLong ? bar.high >= openPosition.takeProfit : bar.low <= openPosition.takeProfit;
       const barsHeld = i - openPosition.entryIndex + 1;
 
-      if (slHit) {
+      if (stopAtOpen || targetAtOpen) {
+        closePositionOnBar(openPosition, i, bar.open, stopAtOpen ? 'SL_HIT' : 'TP_HIT');
+        openPosition = null;
+      } else if (slHit) {
         // Conservative policy: if both SL and TP occur in the same bar, SL wins
         closePositionOnBar(openPosition, i, openPosition.stopLoss, 'SL_HIT');
         openPosition = null;

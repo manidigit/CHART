@@ -652,3 +652,7 @@ No implementation agent may fabricate OHLC, add decorative oscillations, stitch 
 | Version | Date | Change |
 |---|---|---|
 | 1.0.4 | 2026-11-17 | Added authoritative link to the Gemini Phase 1 implementation handoff and clarified its precedence and authorization boundary |
+
+### Legacy ledger cloud synchronization
+
+The API preserves the first payload for each account and forecast or event hash. Equivalent retries succeed. A changed immutable record returns HTTP 409 and rolls back the batch. Key order and stored sync/evaluation annotations are excluded from identity comparison. Legacy file history remains readable. Cloud writes require MariaDB and return 503 when it is unavailable.

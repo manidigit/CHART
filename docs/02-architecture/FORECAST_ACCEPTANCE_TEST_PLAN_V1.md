@@ -263,3 +263,7 @@ Implementation agents must report unexecuted cases as Not Run. A successful buil
 | Version | Date | Change |
 |---|---|---|
 | 1.0.3 | 2026-11-17 | Added mapping between the Gemini implementation handoff stages and the acceptance-test/release gates |
+
+### Legacy ledger immutability
+
+Verify equal retries, altered payloads with the same hash, conflicting items in a batch, and simultaneous writes against isolated MariaDB. Verify the first committed record remains readable, retrying after a conflict does not modify it, and the historical JSON file remains readable while MariaDB is unavailable.
