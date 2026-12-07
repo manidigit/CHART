@@ -922,6 +922,11 @@ export function createLiveForecastSession(activeTab, horizon, note, now = Date.n
   }
   const calendarSpec = resolveCalendarSpec(symbolCode, provider);
   const modelConfig = defaultForecastRegistry.serializeConfigForHash();
+  const enabledModels = defaultForecastRegistry.getEnabledPlugins().map(({ plugin }) => plugin.id);
+  const requestedModelIds = selectedModel === 'all'
+    ? [...new Set([...(enabledModels.length ? enabledModels : ['naive_persistence']),
+      'ensemble', 'empirical_analogs', 'structural_wave_js', 'smc_prediction_js'])]
+    : [selectedModel];
   const result = ForecastEngine.project(candles, {
     symbolCode, providerId: provider, timeframe, horizonBars: horizon, calendarSpec,
     priceBasis: activeTab.priceBasis || resolvePriceBasis(symbolCode, provider),
@@ -930,7 +935,17 @@ export function createLiveForecastSession(activeTab, horizon, note, now = Date.n
   });
   if (result.status === FORECAST_STATUS.DATA_NOT_READY) return null;
 
-  const runs = (result.modelTrajectories || []).filter((run) => selectedModel === 'all' || run.modelId === selectedModel).map((run) => {
+  const returnedRuns = new Map((result.modelTrajectories || []).map((run) => [run.modelId, run]));
+  const runs = requestedModelIds.map((modelId) => {
+    const run = returnedRuns.get(modelId);
+    if (!run) {
+      return {
+        modelId, modelName: defaultForecastRegistry.getPlugin(modelId)?.name || modelId,
+        version: defaultForecastRegistry.getPlugin(modelId)?.modelVersion || null,
+        status: 'SKIPPED', reason: 'Model is unavailable in this run.',
+        inputHash: result.inputHash, governance: null, pathSemantics: null, points: [], forecastHash: null,
+      };
+    }
     const status = run.status === MODEL_EXECUTION_STATUS.SUCCESS && run.points?.length === result.horizonBars
       ? 'SUCCESS' : String(run.status).startsWith('SKIPPED') ? 'SKIPPED' : 'FAILED';
     const points = status === 'SUCCESS' ? run.points : [];
@@ -941,7 +956,6 @@ export function createLiveForecastSession(activeTab, horizon, note, now = Date.n
       points, forecastHash: status === 'SUCCESS' ? sha256Hex(canonicalJson(points)) : null,
     };
   });
-  if (!runs.length) return null;
   const bounds = PriceFormatter.getSessionBucketBounds(result.anchorOpenTimeUtcMs, timeframe, symbolCode);
   const anchorCloseTimeUtcMs = bounds.sessionAnchored ? bounds.closeMs :
     result.anchorOpenTimeUtcMs + PriceFormatter.stepMilliseconds(timeframe);
@@ -952,7 +966,7 @@ export function createLiveForecastSession(activeTab, horizon, note, now = Date.n
     symbol: symbolCode, provider, priceBasis: result.dataProvenance?.priceBasis || 'MID_OHLC',
     timeframe, horizonBars: result.horizonBars, anchorOpenTimeUtcMs: result.anchorOpenTimeUtcMs, anchorClose: result.anchorClose,
     anchorCloseTimeUtcMs, inputHash: result.inputHash, snapshotHash: sha256Hex(canonicalJson(snapshot)), snapshot,
-    calendarVersion: result.calendarSpec?.calendarVersion, requestedModelIds: runs.map((run) => run.modelId),
+    calendarVersion: result.calendarSpec?.calendarVersion, requestedModelIds,
     executionStatus: successCount === runs.length ? 'COMPLETE' : successCount ? 'PARTIAL' : 'FAILED',
     engineVersion: result.engineVersion, note, runs,
   };
@@ -1309,6 +1323,7 @@ export function mountForecastComparison(container, { result, candles, decimals, 
   const button = (action, text) => `<button type="button" class="chip" data-compare-command="${action}">${text}</button>`;
   container.innerHTML = `
     <section class="ci-fc-card" aria-label="${label('مقایسه مدل‌ها', 'Compare models')}">
+      <p data-compare-counts aria-live="polite"></p>
       <div data-compare-options style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
         ${button('all', label('انتخاب همه', 'Select all'))}
         ${button('none', label('انتخاب هیچ', 'Select none'))}
@@ -1404,6 +1419,10 @@ export function mountForecastComparison(container, { result, candles, decimals, 
 
   function refresh() {
     visible = available.filter((model) => selected.has(model.modelId));
+    container.querySelector('[data-compare-counts]').textContent = label(
+      `درخواست‌شده ${models.length} · موفق ${available.length} · روی نمودار ${visible.length}`,
+      `Requested ${models.length} · Successful ${available.length} · Shown ${visible.length}`
+    );
     bars = historyCandles.slice(-Number(history.value));
     hover = null;
     panels = [];

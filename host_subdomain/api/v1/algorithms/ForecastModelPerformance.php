@@ -42,6 +42,7 @@ function ci_forecast_model_performance(PDO $pdo, string $username, string $symbo
 {
     $provider = 'tvdatafeed';
     $chartId = ProviderCatalog::resolveChartId($symbol);
+    $priceBasis = ProviderCatalog::resolvePriceBasis($symbol, $provider);
     $query = $pdo->prepare(
         "SELECT JSON_REMOVE(session_json, '$.snapshot') AS summary
          FROM prediction_forecast_sessions WHERE username = ?
@@ -49,10 +50,11 @@ function ci_forecast_model_performance(PDO $pdo, string $username, string $symbo
           AND JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.timeframe')) = ?
           AND JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.provider')) = ?
           AND JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.horizonBars')) = ?
+          AND COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(session_json, '$.priceBasis')), 'null'), 'MID_OHLC') IN ('MID_OHLC', ?)
           AND JSON_LENGTH(JSON_EXTRACT(session_json, '$.runs')) > 1
          ORDER BY created_at_utc DESC, session_id DESC LIMIT " . $limit
     );
-    $query->execute([$username, $symbol, $timeframe, $provider, (string) $horizon]);
+    $query->execute([$username, $symbol, $timeframe, $provider, (string) $horizon, $priceBasis]);
     $candles = $pdo->prepare(
         "SELECT open_time_utc, close_price FROM candles
          WHERE chart_id = ? AND provider_id = ? AND timeframe = ? AND is_closed = 1

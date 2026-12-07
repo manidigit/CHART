@@ -1028,13 +1028,20 @@ export async function readForecastArchive(action, params = {}, signal) {
 
 export async function readForecastSessionCandles(session, signal) {
   const { symbol, provider, timeframe, priceBasis } = session;
-  const result = await fetchFromBackend(symbol, provider, timeframe, 5000, true, signal);
-  // P2 stored MID_OHLC as the generic label before the provider's price basis was captured.
+  const query = new URLSearchParams({ symbol, provider, timeframe, limit: '5000', backfill: '1' });
+  const response = await fetchWithTimeout(
+    `./api/v1/candles_sync.php?${query}`, { cache: 'no-store' }, 10000, signal
+  );
+  const result = await response.json();
+  const data = result?.data;
+  // Older archived sessions used MID_OHLC as the generic label.
   const expectedBasis = priceBasis === 'MID_OHLC' ? resolvePriceBasis(symbol, provider) : priceBasis;
-  if (!result.syncOk || (result.syncMeta?.price_basis && result.syncMeta.price_basis !== expectedBasis)) {
+  if (!response.ok || result?.ok !== true || data?.symbol !== symbol || data?.provider !== provider ||
+      data?.timeframe !== timeframe || !expectedBasis || data?.sync_meta?.price_basis !== expectedBasis ||
+      !Array.isArray(data?.candles)) {
     throw new Error('ACTUAL_CANDLES_UNAVAILABLE');
   }
-  return result.candles;
+  return data.candles;
 }
 
 export async function saveForecastSession(session, token) {

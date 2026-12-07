@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Forecast sessions record intended models before calculation and preserve skipped runs. The comparison shows requested, successful, and visible model counts. Archive actuals must match server-confirmed symbol, provider, timeframe, and price basis. Ranking excludes incompatible price bases while accepting older generic labels.
+
 - Legacy web and Android strategy simulators use `strategy-sim/1.1` with opening-gap ordering. Across the simulators, target-limit fills respect the limit after modeled friction, while stop-market fills apply the full configured friction.
 
 - Legacy forecast and lifecycle sync keeps the first stored record for each user and hash. Equivalent retries succeed, changed immutable data returns HTTP 409, and unavailable MariaDB returns HTTP 503 for writes. Existing file-backed history remains readable.

@@ -6337,6 +6337,10 @@ test('FORECAST-SESSION-01: Live batch uses one closed snapshot, records paths, a
     if (run.status === 'SUCCESS') assert.match(run.forecastHash, /^[a-f0-9]{64}$/);
     else assert.ok(run.reason);
   }
+  const unavailable = createLiveForecastSession(tab, 15, '', now, 'missing_model');
+  assert.deepEqual(unavailable.requestedModelIds, ['missing_model']);
+  assert.equal(unavailable.runs[0].status, 'SKIPPED');
+  assert.equal(unavailable.executionStatus, 'FAILED');
   tab.candles[0].close = 1;
   assert.notEqual(first.snapshot.candles[0].close, tab.candles[0].close);
 });
@@ -6478,4 +6482,23 @@ test('forecast archive preserves mounted details and filters stored sessions bef
   assert.match(listQuery, /UPPER\(JSON_UNQUOTE\(JSON_EXTRACT\(session_json, '\$\.symbol'\)\)\) = \?/);
   assert.match(listQuery, /UPPER\(JSON_UNQUOTE\(JSON_EXTRACT\(session_json, '\$\.timeframe'\)\)\) = \?/);
   assert.match(listQuery, /ORDER BY created_at_utc DESC, session_id DESC LIMIT 21 OFFSET/);
+});
+
+test('Archived actual candles require the server to confirm the same series and price basis', async () => {
+  const { readForecastSessionCandles } = await import('../host_subdomain/assets/js/services/apiService.js');
+  const session = { symbol: 'SPOTBRENT', provider: 'tvdatafeed', timeframe: 'M15', priceBasis: 'MID_OHLC' };
+  const { resolvePriceBasis } = await import('../host_subdomain/assets/js/core/store.js');
+  const data = { ...session, sync_meta: { price_basis: resolvePriceBasis(session.symbol, session.provider) }, candles: [{ close: 100 }] };
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ ok: true, data }) });
+    assert.deepEqual(await readForecastSessionCandles(session), data.candles);
+    for (const mismatch of [{ symbol: 'BZ' }, { provider: 'manual' }, { timeframe: 'H1' },
+      { sync_meta: { price_basis: 'OTHER_BASIS' } }, { sync_meta: {} }]) {
+      globalThis.fetch = async () => ({ ok: true, json: async () => ({ ok: true, data: { ...data, ...mismatch } }) });
+      await assert.rejects(readForecastSessionCandles(session), /ACTUAL_CANDLES_UNAVAILABLE/);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

@@ -73,6 +73,8 @@ if ($dsn = getenv('CI_FORECAST_TEST_DSN')) {
     }
     unset($run);
     $insert->execute(['owner', '4', json_encode($missing, JSON_THROW_ON_ERROR), '2026-01-01 04:00:00']);
+    $wrongBasis = $session + ['priceBasis' => 'WRONG_BASIS'];
+    $insert->execute(['owner', '5', json_encode($wrongBasis, JSON_THROW_ON_ERROR), '2026-01-01 05:00:00']);
     $report = ci_forecast_model_performance($db, 'owner', 'SPOTBRENT', 'M15', 2, 50);
     if ($report['examined'] !== 3 || $report['compared'] !== 1 || $report['duplicates'] !== 1
         || $report['unavailable'] !== 1 || $report['models'][0]['name'] !== 'B'

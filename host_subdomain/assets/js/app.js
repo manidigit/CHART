@@ -73,7 +73,7 @@ import {
   updateAdminUser,
   revokeAdminUserSessions,
   deleteAdminUser,
-} from './services/apiService.js?v=1.47.44';
+} from './services/apiService.js?v=1.47.45';
 import { requestStructuralForecastForTab } from './services/structuralForecastService.js?v=1.47.44';
 import { computeStructuralForecast } from './algorithms/structuralForecastEngine.js?v=1.47.44';
 import { PriceFormatter } from './algorithms/priceFormatter.js?v=1.47.44';
@@ -95,7 +95,7 @@ import {
   renderSymbolBadge,
 } from './views/watchlistView.js?v=1.47.44';
 import { renderSettingsModal } from './views/settingsView.js?v=1.47.44';
-import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.44';
+import { createLiveForecastSession, mountForecastSessionArchive, mountForecastComparison, renderForecastStudioFanCanvas, bindForecastCanvasHover, renderOverviewPanel, buildForecastForTab, renderBacktestPanel, renderLedgerPanel, renderModelsPanel, runHistoricalForecastReplay, resolveHigherTimeframe, buildLedgerOverlayPayload } from './views/forecastView.js?v=1.47.45';
 import { adaptNativeModelTrajectory, sha256Hex } from './forecast/forecastContract.js?v=1.47.44';
 import { resolveLowerTimeframeInfo } from './forecast/forecastEngine.js?v=1.47.44';
 import { defaultForecastRegistry } from './forecast/modelRegistry.js?v=1.47.44';
