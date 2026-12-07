@@ -394,4 +394,24 @@ jobs:
           print("Deploy response:", deploy_out)
           if '"ok":true' not in deploy_out.replace(" ", ""):
               raise RuntimeError(f"Deploy script did not return ok=true: {{deploy_out}}")
+
+          # Verify the public site serves the deployed HTML and forecast code.
+          import re
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          public_origin = "https://chart.manico.es"
+          html = Path("host_subdomain/index.html").read_bytes()
+          app_version = re.search(rb"assets/js/app\.js\?v=([\d.]+)", html).group(1).decode()
+          checks = {
+              "/": html,
+              f"/assets/js/app.js?v={app_version}": Path("host_subdomain/assets/js/app.js").read_bytes(),
+              f"/assets/js/views/forecastView.js?v={app_version}": Path("host_subdomain/assets/js/views/forecastView.js").read_bytes(),
+          }
+          for public_path, expected in checks.items():
+              with urlopen(public_origin + public_path, timeout=20) as response:
+                  actual = response.read()
+              if actual != expected:
+                  raise RuntimeError(f"Live asset differs from the deployed revision: {public_path}")
+              print(f"Verified live asset: {public_path}")
           EOF

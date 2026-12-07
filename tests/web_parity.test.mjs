@@ -2758,6 +2758,15 @@ test('TA-CORE-CF-01: Phase C-F causal Swings/Trend, evidence-backed S/R Zones (>
   const fullBeforeCutoff = upCanonical.structures.swings.filter((s) => s.confirmIndex < cutoff);
   assert.deepEqual(prefixSwings, fullBeforeCutoff, 'Confirmed swings must be 100% invariant to future bars (zero lookahead)');
 
+  const indicatorHistory = upCase.candles;
+  const fullIndicators = TechnicalAnalysisCore.computeCoreIndicators(indicatorHistory).indicators;
+  for (const prefixSize of [15, 20, 25, indicatorHistory.length - 1]) {
+    const prefixIndicators = TechnicalAnalysisCore.computeCoreIndicators(indicatorHistory.slice(0, prefixSize)).indicators;
+    for (const key of ['sma20', 'ema20', 'bollinger', 'atr14', 'rsi14']) {
+      assert.deepEqual(prefixIndicators[key], fullIndicators[key].slice(0, prefixSize), `${key} prefix ${prefixSize}`);
+    }
+  }
+
   // S/R zones: every zone MUST have >= 2 confirmed swing touches; resistance must be RETESTED, support ACTIVE
   assert.ok(upCanonical.structures.zones.length >= 2, 'Must detect both resistance and support clusters');
   for (const z of upCanonical.structures.zones) {
