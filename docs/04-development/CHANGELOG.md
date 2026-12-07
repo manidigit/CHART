@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Classical web backtests now use `strategy-sim/2.1`. An open position exits at the raw opening price when the open crosses its stop or target. The configured costs still apply. Opening orders are evaluated before intrabar touches, which retain the conservative stop-first rule. Signals awaiting entry are discarded if the open has already crossed either exit level.
+
 ## Web 1.47.44
 
 - Forecast Archive adds per-series model performance over the latest 50 or 100 saved runs at a selected horizon. The ranking compares model versions on shared, completed forecast origins and reports price error, direction, interval coverage and width. Scores are computed from archived forecasts and closed TradingView candles in MariaDB.

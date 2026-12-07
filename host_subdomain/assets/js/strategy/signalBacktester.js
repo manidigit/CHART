@@ -7,7 +7,7 @@ import { CLASSICAL_STRATEGY_REGISTRY } from './classicalGenerators.js?v=1.47.44'
 import { prepareTaCoreContext, generateStrategySignals } from './signalEngine.js?v=1.47.44';
 
 /**
- * Event-Driven Causal Backtest & Multi-Strategy Comparison Engine (`strategy-sim/2.0`)
+ * Event-Driven Causal Backtest & Multi-Strategy Comparison Engine (`strategy-sim/2.1`)
  *
  * Adapted architectural principles (documented in External Sources):
  * - Bar-by-bar event-driven execution inspired by `backtestkit` (MIT) without external dependencies.
@@ -19,7 +19,7 @@ import { prepareTaCoreContext, generateStrategySignals } from './signalEngine.js
  *   Avg Accepted Net RR, Exposure, Cost Sensitivity (1.0x/1.5x/2.0x), and chronological 70/30 IS/OOS split.
  */
 
-export const SIGNAL_BACKTEST_VERSION = 'strategy-sim/2.0';
+export const SIGNAL_BACKTEST_VERSION = 'strategy-sim/2.1';
 
 function round2(v) {
   return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0;
@@ -192,6 +192,8 @@ function executeSignalsPass(taContext, validSignals, cfg, frictionMult = 1.0, st
     // 2. Exit evaluation with strict conservative SL_BEFORE_TP ordering
     if (openPosition) {
       const isLong = openPosition.side === 'LONG';
+      const stopAtOpen = isLong ? bar.open <= openPosition.stopLoss : bar.open >= openPosition.stopLoss;
+      const targetAtOpen = isLong ? bar.open >= openPosition.takeProfit : bar.open <= openPosition.takeProfit;
       const slHit = isLong ? bar.low <= openPosition.stopLoss : bar.high >= openPosition.stopLoss;
       const tpHit = isLong ? bar.high >= openPosition.takeProfit : bar.low <= openPosition.takeProfit;
       const barsHeld = i - openPosition.entryIndex + 1;
@@ -206,7 +208,10 @@ function executeSignalsPass(taContext, validSignals, cfg, frictionMult = 1.0, st
         }
       }
 
-      if (slHit) {
+      if (stopAtOpen || targetAtOpen) {
+        closePositionOnBar(openPosition, i, bar.open, stopAtOpen ? 'SL_HIT' : 'TP1_HIT');
+        openPosition = null;
+      } else if (slHit) {
         closePositionOnBar(openPosition, i, openPosition.stopLoss, 'SL_HIT');
         openPosition = null;
       } else if (tpHit) {
@@ -557,6 +562,7 @@ export function normalizeClassicalBacktestConfig(raw = {}) {
     strategyParams: raw.strategyParams || {},
     instrumentSpec: raw.instrumentSpec || null,
     intrabarPolicy: 'SL_BEFORE_TP',
+    openingGapPolicy: 'OPEN_BEFORE_INTRABAR',
   };
 }
 
